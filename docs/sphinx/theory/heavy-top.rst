@@ -72,8 +72,9 @@ origin, and the heavy-top body-attached-coordinate-system y-axis is pointing awa
 .. math:: 
    
    \underline{\Phi} = \begin{bmatrix}
-   \underline{\Phi}^\mathrm{Rigid63}_{\mathrm{HT-SJ}} \left( \underline{u}_\mathrm{HT}, \underline{\underline{R}}_\mathrm{HT}, \underline{u}_\mathrm{SJ} \right)\\
-   \underline{\Phi}^\mathrm{BC3}_{\mathrm{SJ},\underline{0}} (\underline{u}_\mathrm{SJ})
+   \underline{\Phi}^\mathrm{Rigid63}_{\mathrm{HT-SJ}} \left( \underline{u}_\mathrm{HT}, 
+   \underline{\underline{R}}_\mathrm{HT}, \underline{u}_\mathrm{SJ}, \underline{x}_\mathrm{SJ}^\mathrm{r} - \underline{x}_\mathrm{HT}^\mathrm{r} \right)\\
+   \underline{\Phi}^\mathrm{BC3}_{\mathrm{SJ}} (\underline{u}_\mathrm{SJ},\underline{0})
    \end{bmatrix}
 
 where :math:`\underline{\Phi} \in  \mathbb{R}^6`, and the contraints :math:`\underline{\lambda} \in \mathbb{R}^6` are denoted
