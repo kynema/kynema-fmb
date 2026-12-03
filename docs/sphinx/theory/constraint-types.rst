@@ -206,7 +206,7 @@ Rigid66
 --------
 
 Rigid connection between a 6-DOF node :math:`\alpha` and a 6-DOF node :math:`\beta`
-with a prescribed relative rotation applied to node :math:`\alpha` in its referenced configuration, :math:`\underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}\in SO(3)`
+with a prescribed relative rotation applied to node :math:`\beta` in its reference configuration, :math:`\underline{\underline{R}}^\mathrm{p}_{\beta}\in SO(3)`
 between the two frames:
 
 .. math::
@@ -215,7 +215,7 @@ between the two frames:
    \underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}, \underline{r}^\mathrm{r}_{\alpha-\beta} \right) = 
    \begin{bmatrix}
      \underline{u}_\beta - \underline{u}_\alpha - \left( \underline{\underline{R}}_\alpha - \underline{\underline{I}} \right) \underline{r}^\mathrm{r}_{\alpha-\beta}
-     \\ \mathrm{axial}\left( \underline{\underline{R}}_\alpha \left(\underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}\right)^T \underline{\underline{R}}_\beta^T \right)
+     \\ \mathrm{axial}\left( \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \right)
    \end{bmatrix}
    \quad \in \mathbb{R}^6
 
@@ -225,8 +225,8 @@ The rotational constraint is derived from the relation:
 
 .. math::
 
-   \underline{\underline{R}}_\alpha^\mathrm{c} =  \underline{\underline{R}}_\beta \underline{\underline{R}}^\mathrm{p}_{\alpha-\beta} \underline{\underline{R}}_\alpha^\mathrm{r}
-  \quad \Rightarrow \quad \underline{\underline{R}}_\alpha = \underline{\underline{R}}_\beta \underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}
+   \underline{\underline{R}}_\beta^\mathrm{c} =  \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^\mathrm{r}
+  \quad \Rightarrow \quad \underline{\underline{R}}_\beta = \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta}
 
 Taking the variation of the rigid connection constraint, the constraint gradient can be expressed as
 
@@ -246,8 +246,8 @@ where
 
    \underline{\underline{B}}^\mathrm{Rigid66}_{\alpha-\beta} = \begin{bmatrix}
      -\underline{\underline{I}} & \widetilde{\underline{\underline{R}}_\alpha \underline{r}^\mathrm{r}_{\alpha-\beta}} & \underline{\underline{I}} & \underline{\underline{0}} \\
-     \underline{\underline{0}} & -\mathrm{AX}\left( \underline{\underline{R}}_\beta \underline{\underline{R}}^\mathrm{p}_{\alpha-\beta} \underline{\underline{R}}_\alpha^T \right) &
-     \underline{\underline{0}} & \mathrm{AX}\left( \underline{\underline{R}}_\alpha \left(\underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}\right)^T \underline{\underline{R}}_\beta^T \right)
+     \underline{\underline{0}} & -\mathrm{AX}\left( \underline{\underline{R}}_\beta \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T \right) &
+     \underline{\underline{0}} & \mathrm{AX}\left( \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \right)
    \end{bmatrix}
    \quad \in \mathbb{R}^{6\times12}
 
@@ -280,12 +280,12 @@ where
    =
    \begin{bmatrix}
     \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}}\\
-    \underline{\underline{0}} & -\mathrm{AX} \left(\underline{\underline{R}}_\beta \underline{\underline{R}}^\mathrm{p}_{\alpha-\beta} \underline{\underline{R}}_\alpha^T \widetilde{\lambda}_{\alpha-\beta,2}  \right)
+    \underline{\underline{0}} & -\mathrm{AX} \left(\underline{\underline{R}}_\beta \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T \widetilde{\lambda}_{\alpha-\beta,2}  \right)
    -\widetilde{\lambda}_{\alpha-\beta,1} \widetilde{ \underline{\underline{R}}_\beta \underline{r}^\mathrm{r}_{\alpha-\beta} }
-   & \underline{\underline{0}} & -\mathrm{AX2}\left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\alpha \left(\underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}\right)^T \underline{\underline{R}}_\beta^T \right) \\
+   & \underline{\underline{0}} & -\mathrm{AX2}\left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \right) \\
     \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}}\\
-    \underline{\underline{0}} & \mathrm{AX2} \left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\beta \underline{\underline{R}}^\mathrm{p}_{\alpha-\beta} \underline{\underline{R}}_\alpha^T\right)
-   & \underline{\underline{0}} & \mathrm{AX} \left( \underline{\underline{R}}_\alpha \left(\underline{\underline{R}}^\mathrm{p}_{\alpha-\beta}\right)^T \underline{\underline{R}}_\beta^T  \widetilde{\lambda}_{\alpha-\beta,2} \right)
+    \underline{\underline{0}} & \mathrm{AX2} \left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\beta \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T\right)
+   & \underline{\underline{0}} & \mathrm{AX} \left( \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T  \widetilde{\lambda}_{\alpha-\beta,2} \right)
    \end{bmatrix}
    \quad \in \mathbb{R}^{12\times12}
    \end{aligned}
