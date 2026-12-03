@@ -16,7 +16,7 @@ material coordinates and we include three translational DOFs for the spherical j
    \underline{q}  = \begin{bmatrix}
     \underline{u}_\mathrm{HT} \\
     \underline{\underline{R}}_\mathrm{HT} \\
-    \underline{u}_\mathrm{SJ} 
+    \underline{u}_\mathrm{SJ}
    \end{bmatrix}
 
 where :math:`\underline{q} = \mathbb{R}^{3} \times \mathrm{SO}(3) \times \mathbb{R}^{3}`.
@@ -52,7 +52,7 @@ Eq. :eq:`rigid-ref`) are given by
    \underline{x}^\mathrm{r}_\mathrm{HT} = ( 0, 1 , 0 )^T\, \mathrm{m}, \quad
    \underline{\underline{R}}^\mathrm{r}_\mathrm{HT} = \underline{\underline{I}} \,, \\
 
-respectively. 
+respectively.
 The spherical joint  reference position  is
 
 .. math::
@@ -63,16 +63,16 @@ The only component of external force is gravity:
 
 .. math:: \underline{f} = [0,0,-g,0,0,0,0,0,0]^T
 
-where :math:`g=9.81` m/s\ :math:`^2`. 
+where :math:`g=9.81` m/s\ :math:`^2`.
 
 
 The problem is constrained such that the spherical joint is fixed, the heavy-top center of mass is located 1 m from the
 origin, and the heavy-top body-attached-coordinate-system y-axis is pointing away from the global origin.  The Kynema-FMB implementation employs the following constraint:
 
-.. math:: 
-   
+.. math::
+
    \underline{\Phi} = \begin{bmatrix}
-   \underline{\Phi}^\mathrm{Rigid63}_{\mathrm{HT-SJ}} \left( \underline{u}_\mathrm{HT}, 
+   \underline{\Phi}^\mathrm{Rigid63}_{\mathrm{HT-SJ}} \left( \underline{u}_\mathrm{HT},
    \underline{\underline{R}}_\mathrm{HT}, \underline{u}_\mathrm{SJ}, \underline{x}_\mathrm{SJ}^\mathrm{r} - \underline{x}_\mathrm{HT}^\mathrm{r} \right)\\
    \underline{\Phi}^\mathrm{BC3}_{\mathrm{SJ}} (\underline{u}_\mathrm{SJ},\underline{0})
    \end{bmatrix}
@@ -83,7 +83,7 @@ where :math:`\underline{\Phi} \in  \mathbb{R}^6`, and the contraints :math:`\und
 
    \underline{\lambda} = \begin{bmatrix}
     \underline{\lambda}_\mathrm{HT} \\
-    \underline{\lambda}_\mathrm{SJ} 
+    \underline{\lambda}_\mathrm{SJ}
    \end{bmatrix}
 
 where :math:`\underline{\lambda}_\mathrm{HT},\, \underline{\lambda}_\mathrm{SJ}
@@ -95,9 +95,9 @@ The constraint gradient matrix is defined as
 
    \underline{\underline{B}} = \begin{bmatrix}
      & \underline{\underline{B}}^\mathrm{Rigid63}_\mathrm{HT-SJ} & \\
-     \underline{\underline{0}} & 
-     \underline{\underline{0}} & 
-     \underline{\underline{B}}^\mathrm{BC3}_\mathrm{SJ} 
+     \underline{\underline{0}} &
+     \underline{\underline{0}} &
+     \underline{\underline{B}}^\mathrm{BC3}_\mathrm{SJ}
    \end{bmatrix}
    \quad \in \mathbb{R}^{6 \times 9}
 
@@ -107,23 +107,23 @@ problem with the following initial conditions:
 .. math::
 
    \begin{aligned}
-   \underline{u}^\mathrm{init}_\mathrm{HT} &= \left[ 0, 0, 0 \right]^T \, 
+   \underline{u}^\mathrm{init}_\mathrm{HT} &= \left[ 0, 0, 0 \right]^T \,
    \mathrm{m}\\
    \underline{\underline{R}}_\mathrm{HT}^\mathrm{init} &=  \underline{\underline{R}}^\mathrm{r}_\mathrm{HT} \\
-   \underline{u}^\mathrm{init}_\mathrm{SJ} &= \left[ 0, 0, 0 \right]^T \, 
+   \underline{u}^\mathrm{init}_\mathrm{SJ} &= \left[ 0, 0, 0 \right]^T \,
    \mathrm{m}
    \end{aligned}
 
 .. math::
 
    \begin{aligned}
-   \dot{\underline{u}}^\mathrm{init}_\mathrm{HT} &= 
+   \dot{\underline{u}}^\mathrm{init}_\mathrm{HT} &=
    \widetilde{\omega^\mathrm{init}_\mathrm{HT}}
    \left(\underline{x}^\mathrm{r}_\mathrm{HT}
    +\underline{u}^\mathrm{init}_\mathrm{HT}\right) \\
-   \omega^\mathrm{init}_\mathrm{HT} &= (0, 150, -4.61538)^T \, 
+   \omega^\mathrm{init}_\mathrm{HT} &= (0, 150, -4.61538)^T \,
    \mathrm{rad/s}\\
-   \dot{\underline{u}}^\mathrm{init}_\mathrm{SJ} &= \left[ 0, 0, 0 \right]^T\, 
+   \dot{\underline{u}}^\mathrm{init}_\mathrm{SJ} &= \left[ 0, 0, 0 \right]^T\,
    \mathrm{m/s}
    \end{aligned}
 
