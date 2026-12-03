@@ -106,7 +106,7 @@ problem with the following initial conditions:
 .. math::
 
    \begin{aligned}
-   \underline{u}^\mathrm{init}_\mathrm{HT} &= \left[ 0, 1, 0 \right]^T \, 
+   \underline{u}^\mathrm{init}_\mathrm{HT} &= \left[ 0, 0, 0 \right]^T \, 
    \mathrm{m}\\
    \underline{\underline{R}}_\mathrm{HT}^\mathrm{init} &=  \underline{\underline{R}}^\mathrm{r}_\mathrm{HT} \\
    \underline{u}^\mathrm{init}_\mathrm{SJ} &= \left[ 0, 0, 0 \right]^T \, 
