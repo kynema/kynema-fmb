@@ -25,7 +25,7 @@ Translational boundary condition for a 3-DOF node :math:`\alpha`:
    \end{bmatrix}
    \quad \in \mathbb{R}^3 
 
-where :math:`\underline{u}^\mathrm{p}_\alpha` is the prescribed position of node :math:`\alpha`. 
+where :math:`\underline{u}^\mathrm{p}_\alpha` is the prescribed displacement of node :math:`\alpha`. 
 Taking the variation of the translational constraint, the constraint gradient can be expressed as
 
 .. math::
@@ -52,7 +52,7 @@ state, and the associated additional iteration-matrix term in Eq. :eq:`iteration
 BC6
 ---
 
-Translation and rotation boundary condition with prescribed position :math:`\underline{u}^\mathrm{p}_\alpha \in \mathbb{R}^3` and orientation :math:`\underline{\underline{R}}^\mathrm{p}_\alpha \in SO(3)`
+Translation and rotation boundary condition with prescribed displacement :math:`\underline{u}^\mathrm{p}_\alpha \in \mathbb{R}^3` and relative rotation :math:`\underline{\underline{R}}^\mathrm{p}_\alpha \in SO(3)`
 for a 6-DOF node :math:`\alpha` with configuration in :math:`\mathbb{R}^3 \times SO(3)`:
 
 .. math::
@@ -246,8 +246,8 @@ where
 
    \underline{\underline{B}}^\mathrm{Rigid66}_{\alpha-\beta} = \begin{bmatrix}
      -\underline{\underline{I}} & \widetilde{\underline{\underline{R}}_\alpha \underline{r}^\mathrm{r}_{\alpha-\beta}} & \underline{\underline{I}} & \underline{\underline{0}} \\
-     \underline{\underline{0}} & -\mathrm{AX}\left( \underline{\underline{R}}_\beta \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T \right) &
-     \underline{\underline{0}} & \mathrm{AX}\left( \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \right)
+     \underline{\underline{0}} & \mathrm{AX}\left( \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \right) &
+     \underline{\underline{0}} & -\mathrm{AX}\left( \underline{\underline{R}}_\beta \left( \underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T \right)
    \end{bmatrix}
    \quad \in \mathbb{R}^{6\times12}
 
@@ -280,12 +280,15 @@ where
    =
    \begin{bmatrix}
     \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}}\\
-    \underline{\underline{0}} & -\mathrm{AX} \left(\underline{\underline{R}}_\beta \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T \widetilde{\lambda}_{\alpha-\beta,2}  \right)
-   -\widetilde{\lambda}_{\alpha-\beta,1} \widetilde{ \underline{\underline{R}}_\beta \underline{r}^\mathrm{r}_{\alpha-\beta} }
-   & \underline{\underline{0}} & -\mathrm{AX2}\left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \right) \\
+    \underline{\underline{0}} & \mathrm{AX} \left(\underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T \widetilde{\lambda}_{\alpha-\beta,2}  \right)
+   -\widetilde{\lambda}_{\alpha-\beta,1} \widetilde{ \underline{\underline{R}}_\alpha \underline{r}^\mathrm{r}_{\alpha-\beta} }
+   & \underline{\underline{0}} & \mathrm{AX2}\left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\beta 
+   \left( \underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T \right) \\
     \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}} & \underline{\underline{0}}\\
-    \underline{\underline{0}} & \mathrm{AX2} \left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\beta \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T\right)
-   & \underline{\underline{0}} & \mathrm{AX} \left( \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T  \widetilde{\lambda}_{\alpha-\beta,2} \right)
+    \underline{\underline{0}} & -\mathrm{AX2} \left( \underline{\lambda}_{\alpha-\beta,2}, \underline{\underline{R}}_\alpha 
+    \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^T\right)
+   & \underline{\underline{0}} & -\mathrm{AX} \left( \underline{\underline{R}}_\beta 
+   \left(\underline{\underline{R}}^\mathrm{p}_{\beta}\right)^T \underline{\underline{R}}_\alpha^T  \widetilde{\lambda}_{\alpha-\beta,2} \right)
    \end{bmatrix}
    \quad \in \mathbb{R}^{12\times12}
    \end{aligned}
