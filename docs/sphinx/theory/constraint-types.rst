@@ -226,7 +226,7 @@ The rotational constraint is derived from the relation:
 .. math::
 
    \underline{\underline{R}}_\beta^\mathrm{c} =  \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta} \underline{\underline{R}}_\beta^\mathrm{r}
-  \quad \Rightarrow \quad \underline{\underline{R}}_\beta = \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta}
+   \quad \Rightarrow \quad \underline{\underline{R}}_\beta = \underline{\underline{R}}_\alpha \underline{\underline{R}}^\mathrm{p}_{\beta}
 
 Taking the variation of the rigid connection constraint, the constraint gradient can be expressed as
 
