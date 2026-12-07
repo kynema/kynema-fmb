@@ -25,7 +25,12 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Formulation overview" href="overview.html" />
-    <link rel="prev" title="Example: Three Blade Rotor" href="../user/three_blade.html" /> 
+    <link rel="prev" title="Example: Three Blade Rotor" href="../user/three_blade.html" />
+   
+  
+    <link rel="stylesheet" href="../_static/theory.css">
+  
+
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -57,6 +62,7 @@
 <li class="toctree-l2"><a class="reference internal" href="overview.html">Formulation overview</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gen-alpha.html">Time integration: Generalized-Alpha</a></li>
 <li class="toctree-l2"><a class="reference internal" href="member-types.html">Member library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="constraint-types.html">Constraint Library</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configs.html">Model configurations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="fsi-api.html">Coupling for fluid-structure-interaction</a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade-element.html">Blade-element aerodynamics solver</a></li>
@@ -112,13 +118,20 @@ elements, constraints, and other relevant topics.</p>
 </li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="constraint-types.html">Constraint Library</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="constraint-types.html#bc3">BC3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="constraint-types.html#bc6">BC6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="constraint-types.html#rigid63">Rigid63</a></li>
+<li class="toctree-l2"><a class="reference internal" href="constraint-types.html#rigid66">Rigid66</a></li>
+<li class="toctree-l2"><a class="reference internal" href="constraint-types.html#revolute">Revolute</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="configs.html">Model configurations</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="heavy-top.html">Heavy top constrained-rigid-body example</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rb-springs.html">Rigid body with three springs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="hawt.html">Model bodies and constraints for a HAWT</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="hawt.html#constraints">Constraints</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hawt.html#constraint-gradient">Constraint Gradient</a></li>
-<li class="toctree-l3"><a class="reference internal" href="hawt.html#additional-iteration-matrix-terms-due-to-constraints">Additional iteration matrix terms due to constraints</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hawt.html#data-layout">Data layout</a></li>
 </ul>
 </li>
