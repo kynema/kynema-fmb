@@ -1,9 +1,13 @@
 #include "turbine_interface.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <numbers>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 
 #include "interfaces/components/solution_input.hpp"
@@ -14,6 +18,24 @@
 #include "step/step.hpp"
 
 namespace kynema_fmb::interfaces {
+
+namespace {
+
+/// Tag ("KYNTI001" as little-endian bytes) marking the time-integration block of a checkpoint
+constexpr auto kCheckpointTimeTag = uint64_t{0x3130'3049'544E'594BULL};
+
+/// Relative tolerance for comparing time step sizes and times on restart
+constexpr auto kRestartTimeTolerance = 1.e-10;
+
+/// Format a double with full precision for error messages
+std::string FormatDouble(double value) {
+    auto stream = std::ostringstream{};
+    stream.precision(17);
+    stream << value;
+    return stream.str();
+}
+
+}  // namespace
 
 TurbineInterface::TurbineInterface(
     const components::SolutionInput& solution_input, const components::TurbineInput& turbine_input,
@@ -37,9 +59,29 @@ TurbineInterface::TurbineInterface(
       host_constraints(constraints),
       gearbox_ratio(turbine_input.gearbox_ratio),
       generator_efficiency(turbine_input.generator_efficiency) {
+    // Simulation start time (used to initialize the controller)
+    auto start_time = turbine_input.start_time;
+
     // If checkpoint file path is provided for restart
     if (!turbine_input.checkpoint_file_path.empty()) {
-        this->ReadCheckpointFile(turbine_input.checkpoint_file_path);
+        const auto has_time_data = this->ReadCheckpointFile(turbine_input.checkpoint_file_path);
+
+        // The checkpoint defines the restart time. A start time of zero (the default) means
+        // "not set" and is replaced by the checkpoint time; any other value must agree with it.
+        if (has_time_data) {
+            const auto checkpoint_time =
+                static_cast<double>(this->state.time_step) * this->parameters.h;
+            if (start_time != 0. && std::abs(start_time - checkpoint_time) >
+                                        kRestartTimeTolerance * std::max(1., checkpoint_time)) {
+                throw std::invalid_argument(
+                    "Start time (" + FormatDouble(start_time) +
+                    " s) does not match the time of checkpoint file '" +
+                    turbine_input.checkpoint_file_path + "' (" + FormatDouble(checkpoint_time) +
+                    " s)"
+                );
+            }
+            start_time = checkpoint_time;
+        }
     }
 
     // If aerodynamics are enabled
@@ -82,7 +124,7 @@ TurbineInterface::TurbineInterface(
             controller = std::make_unique<components::Controller>(controller_input);
 
             // Initialize controller with turbine and solution parameters
-            InitializeController(turbine_input);
+            InitializeController(turbine_input, start_time);
         } catch (const std::runtime_error& e) {
             std::cerr << "Warning: Failed to load controller library '"
                       << controller_input.shared_lib_path << "': " << e.what() << "\n";
@@ -513,13 +555,15 @@ void TurbineInterface::SetHubInflow(const std::array<double, 3>& inflow) {
     this->hub_inflow = inflow;
 }
 
-void TurbineInterface::InitializeController(const components::TurbineInput& turbine_input) {
+void TurbineInterface::InitializeController(
+    const components::TurbineInput& turbine_input, double start_time
+) {
     if (!controller) {
         return;
     }
 
     // Set controller initial values
-    controller->SetSimulationTime(turbine_input.start_time);     // Current time (seconds)
+    controller->SetSimulationTime(start_time);                   // Current time (seconds)
     controller->SetRotorAzimuth(turbine_input.azimuth_angle);    // Initial azimuth
     controller->SetBladePitch(turbine_input.blade_pitch_angle);  // Blade pitch (rad)
 
@@ -654,23 +698,78 @@ void TurbineInterface::WriteCheckpointFile(const std::string& file_path) const {
 
     // Write state to checkpoint file
     WriteStateToFile(checkpoint_file, this->state);
+
+    // Write time-integration block: tag, time step index, and time step size
+    const auto tag = kCheckpointTimeTag;
+    const auto time_step_index = static_cast<uint64_t>(this->state.time_step);
+    const auto time_step_size = this->parameters.h;
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+    checkpoint_file.write(reinterpret_cast<const char*>(&tag), sizeof(tag));
+    checkpoint_file.write(reinterpret_cast<const char*>(&time_step_index), sizeof(time_step_index));
+    checkpoint_file.write(reinterpret_cast<const char*>(&time_step_size), sizeof(time_step_size));
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+
+    if (!checkpoint_file) {
+        throw std::runtime_error("Failed to write checkpoint file '" + file_path + "'");
+    }
 }
 
-void TurbineInterface::ReadCheckpointFile(const std::string& file_path) {
+bool TurbineInterface::ReadCheckpointFile(const std::string& file_path) {
     // Open checkpoint file for reading
     std::ifstream checkpoint_file(file_path, std::ios::binary);
     if (!checkpoint_file) {
         throw std::runtime_error("Failed to open checkpoint file '" + file_path + "' for reading");
     }
 
-    // Read state from checkpoint file
-    ReadStateFromFile(checkpoint_file, this->state);
+    // Read state into a copy so the current state is unchanged if the checkpoint is rejected
+    auto restored_state = CloneState(this->state);
+    ReadStateFromFile(checkpoint_file, restored_state);
+    if (!checkpoint_file) {
+        throw std::runtime_error("Failed to read state from checkpoint file '" + file_path + "'");
+    }
+
+    // Read time-integration block. Checkpoints written before this block existed end after the
+    // state; for those the time step index is left unchanged (set it with SetTimeStepIndex).
+    const auto has_time_data = checkpoint_file.peek() != std::ifstream::traits_type::eof();
+    if (has_time_data) {
+        auto tag = uint64_t{};
+        auto time_step_index = uint64_t{};
+        auto time_step_size = 0.;
+        // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+        checkpoint_file.read(reinterpret_cast<char*>(&tag), sizeof(tag));
+        checkpoint_file.read(reinterpret_cast<char*>(&time_step_index), sizeof(time_step_index));
+        checkpoint_file.read(reinterpret_cast<char*>(&time_step_size), sizeof(time_step_size));
+        // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+        if (!checkpoint_file || tag != kCheckpointTimeTag) {
+            throw std::runtime_error(
+                "Checkpoint file '" + file_path + "': unrecognized time-integration data"
+            );
+        }
+
+        // The time step index only maps to the correct time if the step size is unchanged
+        const auto h = this->parameters.h;
+        if (std::abs(time_step_size - h) > kRestartTimeTolerance * std::max(h, time_step_size)) {
+            throw std::invalid_argument(
+                "Checkpoint file '" + file_path + "' was written with time step " +
+                FormatDouble(time_step_size) + " s, but the simulation time step is " +
+                FormatDouble(h) + " s; changing the time step on restart is not supported"
+            );
+        }
+        restored_state.time_step = static_cast<size_t>(time_step_index);
+    } else {
+        restored_state.time_step = this->state.time_step;
+    }
+
+    // Accept the checkpoint
+    CopyStateData(this->state, restored_state);
 
     // Update the host state with current node motion
     this->host_state.CopyFromState(this->state);
 
     // Update the turbine node motion based on the host state
     this->turbine.GetMotion(this->host_state);
+
+    return has_time_data;
 }
 
 }  // namespace kynema_fmb::interfaces
