@@ -131,18 +131,28 @@ public:
 
     /**
      * @brief Write checkpoint file of current state
+     * @details The file contains the system state followed by a time-integration block
+     * (time step index and time step size), so a restart resumes at the correct time.
      * @param file_path Name of the checkpoint file to write
      */
     void WriteCheckpointFile(const std::string& file_path) const;
 
     /**
      * @brief Read checkpoint file and restore state
+     * @details Restores the system state and the time step index. Throws std::invalid_argument
+     * if the checkpoint was written with a different time step size. Checkpoints written
+     * before the time-integration block existed are still accepted; for those the time step
+     * index is left unchanged and should be set with SetTimeStepIndex().
      * @param file_path Name of the checkpoint file to read
+     * @return true if the checkpoint contained the time step index, false for older files
      */
-    void ReadCheckpointFile(const std::string& file_path);
+    bool ReadCheckpointFile(const std::string& file_path);
 
     /// @brief Allows time step index to be set externally (e.g., for restart)
     void SetTimeStepIndex(size_t idx) { this->state.time_step = idx; }
+
+    /// @brief Returns the index of the current time step (time = index * time step size)
+    [[nodiscard]] size_t GetTimeStepIndex() const { return this->state.time_step; }
 
 private:
     Model model;                    ///< Kynema-FMB class for model construction
@@ -177,8 +187,9 @@ private:
     /**
      * @brief Initialize controller with turbine parameters and connect to constraints
      * @param turbine_input Configuration parameters for turbine geometry and initial conditions
+     * @param start_time Simulation time at which the controller starts (s)
      */
-    void InitializeController(const components::TurbineInput& turbine_input);
+    void InitializeController(const components::TurbineInput& turbine_input, double start_time);
 
     //------------------------------------------
     // support for time-series outputs

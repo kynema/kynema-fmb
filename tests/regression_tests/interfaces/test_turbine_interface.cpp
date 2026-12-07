@@ -1,6 +1,11 @@
 #include <array>
+#include <cstdint>
+#include <filesystem>
 #include <numbers>
 #include <ranges>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>
@@ -11,16 +16,14 @@
 
 namespace kynema_fmb::tests {
 
-// This test builds the IEA-15-240-RWT turbine structure from WindIO yaml file
-// and applies a tower load, generator torque, blade pitch, and yaw angle to test the
-// structure's response.
-TEST(TurbineInterfaceTest, IEA15_Structure) {
-    const auto duration{0.1};        // Simulation duration in seconds
-    const auto time_step{0.01};      // Time step for the simulation
-    const auto n_blades{3U};         // Number of blades in turbine
-    const auto n_blade_nodes{11};    // Number of nodes per blade
-    const auto n_tower_nodes{11};    // Number of nodes in tower
-    const auto write_output{false};  // Write output file
+namespace {
+
+// Returns a builder for the IEA-15-240-RWT turbine structure (no aerodynamics) from the WindIO
+// yaml file
+interfaces::TurbineInterfaceBuilder MakeIEA15StructureBuilder(double time_step) {
+    const auto n_blades{3U};       // Number of blades in turbine
+    const auto n_blade_nodes{11};  // Number of nodes per blade
+    const auto n_tower_nodes{11};  // Number of nodes in tower
 
     // Create interface builder
     auto builder = interfaces::TurbineInterfaceBuilder{};
@@ -34,10 +37,6 @@ TEST(TurbineInterfaceTest, IEA15_Structure) {
         .SetMaximumNonlinearIterations(8)
         .SetAbsoluteErrorTolerance(1e-6)
         .SetRelativeErrorTolerance(1e-5);
-
-    if (write_output) {
-        builder.Outputs().SetOutputFilePath("TurbineInterfaceTest.IEA15_Structure");
-    }
 
     // Read WindIO yaml file
     const YAML::Node wio = YAML::LoadFile("interfaces_test_files/IEA-15-240-RWT-aero.yaml");
@@ -296,6 +295,54 @@ TEST(TurbineInterfaceTest, IEA15_Structure) {
           {0., 0., 0., hub_inertia[4], hub_inertia[5], hub_inertia[2]}}}
     );
 
+    return builder;
+}
+
+// Applies the constant tower-top load and shaft torque used by the IEA-15 structure tests
+void ApplyIEA15StructureLoads(interfaces::TurbineInterface& interface) {
+    // Apply load to tower-top node
+    interface.Turbine().tower.nodes.back().loads = {1e5, 0., 0., 0., 0., 0.};
+
+    // Apply torque to turbine shaft
+    interface.Turbine().rotor_torque_control = -1e8;
+}
+
+// Sets the time-dependent controls of the IEA-15 structure tests and takes step i
+bool StepIEA15Structure(interfaces::TurbineInterface& interface, size_t i, double time_step) {
+    // Calculate time
+    const auto t{static_cast<double>(i) * time_step};
+
+    // Set the pitch on blade 3
+    interface.Turbine().blade_pitch_control[2] = t * 0.5;
+
+    // Set the yaw angle
+    interface.Turbine().yaw_control = t * 0.3;
+
+    // Turn off the torque control after 500 steps
+    if (i % 500 == 0) {
+        interface.Turbine().rotor_torque_control = 0.;
+    }
+
+    // Take step
+    return interface.Step();
+}
+
+}  // namespace
+
+// This test builds the IEA-15-240-RWT turbine structure from WindIO yaml file
+// and applies a tower load, generator torque, blade pitch, and yaw angle to test the
+// structure's response.
+TEST(TurbineInterfaceTest, IEA15_Structure) {
+    const auto duration{0.1};        // Simulation duration in seconds
+    const auto time_step{0.01};      // Time step for the simulation
+    const auto write_output{false};  // Write output file
+
+    // Create interface builder
+    auto builder = MakeIEA15StructureBuilder(time_step);
+    if (write_output) {
+        builder.Outputs().SetOutputFilePath("TurbineInterfaceTest.IEA15_Structure");
+    }
+
     //--------------------------------------------------------------------------
     // Interface
     //--------------------------------------------------------------------------
@@ -307,36 +354,14 @@ TEST(TurbineInterfaceTest, IEA15_Structure) {
     // Simulation
     //--------------------------------------------------------------------------
 
-    // Apply load to tower-top node
-    interface.Turbine().tower.nodes.back().loads = {1e5, 0., 0., 0., 0., 0.};
-
-    // Apply torque to turbine shaft
-    interface.Turbine().rotor_torque_control = -1e8;
+    ApplyIEA15StructureLoads(interface);
 
     // Calculate number of steps
     const auto n_steps{static_cast<size_t>(duration / time_step)};
 
     // Loop through solution iterations
     for (auto i : std::views::iota(1U, n_steps)) {
-        // Calculate time
-        const auto t{static_cast<double>(i) * time_step};
-
-        // Set the pitch on blade 3
-        interface.Turbine().blade_pitch_control[2] = t * 0.5;
-
-        // Set the yaw angle
-        interface.Turbine().yaw_control = t * 0.3;
-
-        // Turn off the torque control after 500 steps
-        if (i % 500 == 0) {
-            interface.Turbine().rotor_torque_control = 0.;
-        }
-
-        // Take step
-        const auto converged = interface.Step();
-
-        // Check convergence
-        ASSERT_EQ(converged, true);
+        ASSERT_EQ(StepIEA15Structure(interface, i, time_step), true);
     }
 
     // Check tower top position and orientation
@@ -348,6 +373,99 @@ TEST(TurbineInterfaceTest, IEA15_Structure) {
     EXPECT_NEAR(tower_top_node.position[4], -0.0080805386295822734, 1e-10);
     EXPECT_NEAR(tower_top_node.position[5], -0.70755394843936126, 1e-10);
     EXPECT_NEAR(tower_top_node.position[6], -0.006718362148918397, 1e-10);
+}
+
+// This test checks that a simulation restarted from a checkpoint file resumes at the correct time
+// step and reproduces the uninterrupted simulation, and that inconsistent restarts are rejected.
+TEST(TurbineInterfaceTest, IEA15_Structure_Restart) {
+    const auto time_step{0.01};       // Time step for the simulation
+    const auto n_steps{20U};          // Total number of steps
+    const auto checkpoint_step{10U};  // Step after which the checkpoint is written
+    const auto checkpoint_path = std::string{"TurbineInterfaceTest.IEA15_Structure_Restart.chk"};
+    const auto legacy_path = std::string{"TurbineInterfaceTest.IEA15_Structure_Restart.legacy.chk"};
+
+    // Uninterrupted simulation, writing a checkpoint part way through
+    auto checkpoint_position = std::array<double, 7>{};
+    auto builder = MakeIEA15StructureBuilder(time_step);
+    auto interface = builder.Build();
+    ApplyIEA15StructureLoads(interface);
+    for (auto i : std::views::iota(1U, n_steps + 1)) {
+        ASSERT_TRUE(StepIEA15Structure(interface, i, time_step));
+        if (i == checkpoint_step) {
+            ASSERT_EQ(interface.GetTimeStepIndex(), checkpoint_step);
+            interface.WriteCheckpointFile(checkpoint_path);
+            checkpoint_position = interface.Turbine().tower.nodes.back().position;
+        }
+    }
+
+    // Restarted simulation: the time step index comes from the checkpoint
+    auto restart_builder = MakeIEA15StructureBuilder(time_step);
+    restart_builder.Turbine().SetRestartFilePath(checkpoint_path);
+    auto restarted = restart_builder.Build();
+    EXPECT_EQ(restarted.GetTimeStepIndex(), checkpoint_step);
+    ApplyIEA15StructureLoads(restarted);
+    for (auto i : std::views::iota(checkpoint_step + 1, n_steps + 1)) {
+        ASSERT_TRUE(StepIEA15Structure(restarted, i, time_step));
+    }
+    EXPECT_EQ(restarted.GetTimeStepIndex(), n_steps);
+
+    // Restarted simulation reproduces the uninterrupted one
+    const auto& expected_node = interface.Turbine().tower.nodes.back();
+    const auto& actual_node = restarted.Turbine().tower.nodes.back();
+    for (auto k : std::views::iota(0U, 7U)) {
+        EXPECT_NEAR(actual_node.position[k], expected_node.position[k], 1e-12);
+    }
+    EXPECT_NEAR(restarted.CalculateAzimuthAngle(), interface.CalculateAzimuthAngle(), 1e-12);
+    EXPECT_NEAR(restarted.CalculateRotorSpeed(), interface.CalculateRotorSpeed(), 1e-12);
+
+    // A start time that matches the checkpoint time is accepted
+    {
+        auto matching_builder = MakeIEA15StructureBuilder(time_step);
+        matching_builder.Turbine()
+            .SetRestartFilePath(checkpoint_path)
+            .SetStartTime(checkpoint_step * time_step);
+        EXPECT_EQ(matching_builder.Build().GetTimeStepIndex(), checkpoint_step);
+    }
+
+    // A start time that does not match the checkpoint time is rejected
+    {
+        auto mismatched_builder = MakeIEA15StructureBuilder(time_step);
+        mismatched_builder.Turbine().SetRestartFilePath(checkpoint_path).SetStartTime(0.05);
+        EXPECT_THROW(std::ignore = mismatched_builder.Build(), std::invalid_argument);
+    }
+
+    // Restarting with a different time step size is rejected
+    {
+        auto changed_dt_builder = MakeIEA15StructureBuilder(2. * time_step);
+        changed_dt_builder.Turbine().SetRestartFilePath(checkpoint_path);
+        EXPECT_THROW(std::ignore = changed_dt_builder.Build(), std::invalid_argument);
+
+        // The current state is left unchanged when the checkpoint is rejected
+        auto changed_dt = MakeIEA15StructureBuilder(2. * time_step).Build();
+        const auto position = changed_dt.Turbine().tower.nodes.back().position;
+        EXPECT_THROW(changed_dt.ReadCheckpointFile(checkpoint_path), std::invalid_argument);
+        EXPECT_EQ(changed_dt.Turbine().tower.nodes.back().position, position);
+        EXPECT_EQ(changed_dt.GetTimeStepIndex(), 0U);
+    }
+
+    // Checkpoints written before the time-integration block existed are still read; the time
+    // step index is left unchanged
+    {
+        std::filesystem::copy_file(
+            checkpoint_path, legacy_path, std::filesystem::copy_options::overwrite_existing
+        );
+        const auto time_block_size = sizeof(uint64_t) + sizeof(uint64_t) + sizeof(double);
+        std::filesystem::resize_file(
+            legacy_path, std::filesystem::file_size(legacy_path) - time_block_size
+        );
+        auto legacy = MakeIEA15StructureBuilder(time_step).Build();
+        EXPECT_FALSE(legacy.ReadCheckpointFile(legacy_path));
+        EXPECT_EQ(legacy.GetTimeStepIndex(), 0U);
+        EXPECT_EQ(legacy.Turbine().tower.nodes.back().position, checkpoint_position);
+    }
+
+    std::filesystem::remove(checkpoint_path);
+    std::filesystem::remove(legacy_path);
 }
 
 }  // namespace kynema_fmb::tests
