@@ -1,11 +1,82 @@
 #include "aerodynamics.hpp"
 
+#include <cstdint>
+#include <istream>
+#include <ostream>
+#include <stdexcept>
+
 #include "math/interpolation.hpp"
 
 namespace kynema_fmb::interfaces::components {
 
 double CalculateAngleOfAttack(std::span<const double, 3> v_rel) {
     return std::atan2(-v_rel[2], v_rel[1]);
+}
+
+std::array<double, 3> CalculateLocalRelativeVelocity(
+    std::span<const double, 3> v_inflow, std::span<const double, 3> v_motion,
+    std::span<const double, 4> qqr
+) {
+    const auto v_in = Eigen::Matrix<double, 3, 1>(v_inflow.data());
+    const auto v_mo = Eigen::Matrix<double, 3, 1>(v_motion.data());
+    const auto v_rel_global = v_in - v_mo;
+
+    const auto qqr_quat = Eigen::Quaternion<double>(qqr[0], qqr[1], qqr[2], qqr[3]);
+    auto v_rel_l = qqr_quat.inverse()._transformVector(v_rel_global);
+    v_rel_l(0) = 0.;
+    return {v_rel_l(0), v_rel_l(1), v_rel_l(2)};
+}
+
+UnsteadyAeroSectionInputs CalculateUnsteadyAeroInputs(
+    std::span<const double, 3> v_rel_local, std::span<const double, 3> omega_global,
+    std::span<const double, 4> qqr, double d34
+) {
+    const auto qqr_quat = Eigen::Quaternion<double>(qqr[0], qqr[1], qqr[2], qqr[3]);
+    const auto omega_local =
+        qqr_quat.inverse()._transformVector(Eigen::Matrix<double, 3, 1>(omega_global.data()));
+
+    // Pitching rate about the span axis (local x), positive nose-up
+    const auto omega = omega_local(0);
+
+    // Relative velocity at the 3/4 chord point: v_34 = v_ac + omega * d34 * n_hat where the
+    // airfoil normal (toward the suction side) is -local z
+    const auto v_34 = std::array{v_rel_local[0], v_rel_local[1], v_rel_local[2] - (omega * d34)};
+
+    return {
+        .alpha_ac = CalculateAngleOfAttack(v_rel_local),
+        .alpha_34 = CalculateAngleOfAttack(v_34),
+        .u_ac = Eigen::Matrix<double, 3, 1>(v_rel_local.data()).norm(),
+        .omega = omega,
+    };
+}
+
+std::array<double, 6> CalculateAerodynamicLoadFromCoefficients(
+    std::span<double, 3> ref_axis_moment, std::span<const double, 3> v_rel_local, double aoa,
+    double cl, double cd, double cm, double chord, double delta_s, double fluid_density,
+    std::span<const double, 3> con_force, std::span<const double, 4> qqr, double& cn, double& ct
+) {
+    const auto velocity_magnitude = Eigen::Matrix<double, 3, 1>(v_rel_local.data()).norm();
+    const auto dynamic_pressure = .5 * fluid_density * velocity_magnitude * velocity_magnitude;
+
+    cn = cl * cos(aoa) + cd * sin(aoa);
+    ct = cl * sin(aoa) - cd * cos(aoa);
+
+    const auto qqr_quat = Eigen::Quaternion<double>(qqr[0], qqr[1], qqr[2], qqr[3]);
+    const auto force_local = Eigen::Matrix<double, 3, 1>{
+        0., -dynamic_pressure * chord * delta_s * ct, -dynamic_pressure * chord * delta_s * cn
+    };
+    const auto moment_local =
+        Eigen::Matrix<double, 3, 1>{cm * dynamic_pressure * chord * chord * delta_s, 0., 0.};
+    const auto load_force = qqr_quat._transformVector(force_local);
+    const auto load_moment = qqr_quat._transformVector(moment_local);
+    const auto force_moment = force_local.cross(Eigen::Matrix<double, 3, 1>(con_force.data()));
+    const auto ref_axis_moment_local = force_moment + moment_local;
+
+    const auto moment = qqr_quat._transformVector(ref_axis_moment_local);
+    std::ranges::copy(moment, std::begin(ref_axis_moment));
+
+    return {load_force(0),  load_force(1),  load_force(2),
+            load_moment(0), load_moment(1), load_moment(2)};
 }
 
 std::array<double, 6> CalculateAerodynamicLoad(
@@ -20,19 +91,9 @@ std::array<double, 6> CalculateAerodynamicLoad(
     assert(aoa_polar.size() == cd_polar.size());
     assert(aoa_polar.size() == cm_polar.size());
 
-    const auto v_in = Eigen::Matrix<double, 3, 1>(v_inflow.data());
-    const auto v_mo = Eigen::Matrix<double, 3, 1>(v_motion.data());
-    const auto v_rel_global = v_in - v_mo;
+    v_rel = CalculateLocalRelativeVelocity(v_inflow, v_motion, qqr);
 
-    const auto qqr_quat = Eigen::Quaternion<double>(qqr[0], qqr[1], qqr[2], qqr[3]);
-    const auto qqr_inv = qqr_quat.inverse();
-    auto v_rel_l = qqr_inv._transformVector(v_rel_global);
-    v_rel_l(0) = 0.;
-    std::ranges::copy(v_rel_l, std::begin(v_rel));
-
-    const auto velocity_magnitude = v_rel_l.norm();
-
-    aoa = CalculateAngleOfAttack(std::span<const double, 3>(v_rel_l.data(), 3));
+    aoa = CalculateAngleOfAttack(v_rel);
 
     const auto polar_iterator = std::ranges::find_if(aoa_polar, [aoa](auto polar) {
         return polar > aoa;
@@ -58,26 +119,10 @@ std::array<double, 6> CalculateAerodynamicLoad(
     cm = (is_end) ? cm_polar.back()
                   : ((1. - alpha) * cm_polar[polar_index]) + (alpha * cm_polar[polar_index + 1]);
 
-    const auto dynamic_pressure = .5 * fluid_density * velocity_magnitude * velocity_magnitude;
-
-    cn = cl * cos(aoa) + cd * sin(aoa);
-    ct = cl * sin(aoa) - cd * cos(aoa);
-
-    const auto force_local = Eigen::Matrix<double, 3, 1>{
-        0., -dynamic_pressure * chord * delta_s * ct, -dynamic_pressure * chord * delta_s * cn
-    };
-    const auto moment_local =
-        Eigen::Matrix<double, 3, 1>{cm * dynamic_pressure * chord * chord * delta_s, 0., 0.};
-    const auto load_force = qqr_quat._transformVector(force_local);
-    const auto load_moment = qqr_quat._transformVector(moment_local);
-    const auto force_moment = force_local.cross(Eigen::Matrix<double, 3, 1>(con_force.data()));
-    const auto ref_axis_moment_local = force_moment + moment_local;
-
-    const auto moment = qqr_quat._transformVector(ref_axis_moment_local);
-    std::ranges::copy(moment, std::begin(ref_axis_moment));
-
-    return {load_force(0),  load_force(1),  load_force(2),
-            load_moment(0), load_moment(1), load_moment(2)};
+    return CalculateAerodynamicLoadFromCoefficients(
+        ref_axis_moment, v_rel, aoa, cl, cd, cm, chord, delta_s, fluid_density, con_force, qqr, cn,
+        ct
+    );
 }
 
 std::array<double, 3> CalculateConMotionVector(
@@ -441,6 +486,11 @@ AerodynamicBody::AerodynamicBody(const AerodynamicBodyInput& input, std::span<co
     });
 
     con_force = InitializeConForce(con_motion);
+
+    // Unsteady aerodynamics: allocate model parameters and state history only when enabled
+    if (input.unsteady.is_enabled) {
+        unsteady.emplace(input.aero_sections, input.unsteady);
+    }
 }
 
 void AerodynamicBody::SetInflowFromVector(std::span<const std::array<double, 3>> inflow_velocity) {
@@ -471,6 +521,12 @@ void AerodynamicBody::SetAerodynamicLoads(std::span<const std::array<double, 6>>
 }
 
 void AerodynamicBody::CalculateAerodynamicLoads(double fluid_density) {
+    if (unsteady) {
+        throw std::logic_error(
+            "AerodynamicBody::CalculateAerodynamicLoads: unsteady aerodynamics requires the "
+            "current time; call CalculateAerodynamicLoads(fluid_density, time)"
+        );
+    }
     for (auto node = 0U; node < loads.size(); ++node) {
         const auto load = CalculateAerodynamicLoad(
             ref_axis_moments[node], v_inflow[node], v_motion[node], aoa[node], cl_polar[node],
@@ -481,6 +537,58 @@ void AerodynamicBody::CalculateAerodynamicLoads(double fluid_density) {
         for (auto component = 0U; component < 6U; ++component) {
             loads[node][component] = load[component];
         }
+    }
+}
+
+void AerodynamicBody::CalculateAerodynamicLoads(double fluid_density, double time) {
+    if (!unsteady) {
+        CalculateAerodynamicLoads(fluid_density);
+        return;
+    }
+
+    // Kinematic inputs to the unsteady model at each section
+    const auto n_sections = loads.size();
+    auto ua_inputs = std::vector<UnsteadyAeroSectionInputs>(n_sections);
+    for (auto section = 0U; section < n_sections; ++section) {
+        v_rel[section] = CalculateLocalRelativeVelocity(
+            v_inflow[section], v_motion[section], qqr_motion_map[section]
+        );
+        ua_inputs[section] = CalculateUnsteadyAeroInputs(
+            v_rel[section], std::span<const double, 3>(&v_motion_map[section][3], 3),
+            qqr_motion_map[section], unsteady->sections[section].d34
+        );
+        alpha[section] = ua_inputs[section].alpha_ac;
+    }
+
+    // Advance model states from committed history to current time; compute dynamic coefficients
+    unsteady->Evaluate(time, ua_inputs);
+
+    for (auto section = 0U; section < n_sections; ++section) {
+        const auto& coeff = unsteady->coefficients[section];
+        cm[section] = coeff.cm;
+        loads[section] = CalculateAerodynamicLoadFromCoefficients(
+            ref_axis_moments[section], v_rel[section], alpha[section], coeff.cl, coeff.cd, coeff.cm,
+            chord[section], delta_s[section], fluid_density, con_force[section],
+            qqr_motion_map[section], cn[section], ct[section]
+        );
+    }
+}
+
+void AerodynamicBody::CommitUnsteadyStates() {
+    if (unsteady) {
+        unsteady->CommitStep();
+    }
+}
+
+void AerodynamicBody::SaveState() {
+    if (unsteady) {
+        unsteady->SaveState();
+    }
+}
+
+void AerodynamicBody::RestoreState() {
+    if (unsteady) {
+        unsteady->RestoreState();
     }
 }
 
@@ -536,6 +644,92 @@ void Aerodynamics::CalculateAerodynamicLoads(double fluid_density) {
     for (auto& body : bodies) {
         body.CalculateAerodynamicLoads(fluid_density);
     }
+}
+
+void Aerodynamics::CalculateAerodynamicLoads(double fluid_density, double time) {
+    for (auto& body : bodies) {
+        body.CalculateAerodynamicLoads(fluid_density, time);
+    }
+}
+
+bool Aerodynamics::HasUnsteadyAerodynamics() const {
+    return std::ranges::any_of(bodies, [](const auto& body) {
+        return body.unsteady.has_value();
+    });
+}
+
+void Aerodynamics::CommitUnsteadyStates() {
+    for (auto& body : bodies) {
+        body.CommitUnsteadyStates();
+    }
+}
+
+void Aerodynamics::SaveState() {
+    for (auto& body : bodies) {
+        body.SaveState();
+    }
+}
+
+void Aerodynamics::RestoreState() {
+    for (auto& body : bodies) {
+        body.RestoreState();
+    }
+}
+
+namespace {
+/// @brief Tag identifying the unsteady aerodynamics block in a checkpoint file ("KYNUA001")
+constexpr auto kUnsteadyAeroCheckpointTag = uint64_t{0x3130'3041'554E'594BULL};
+}  // namespace
+
+void Aerodynamics::WriteUnsteadyStatesToFile(std::ostream& output) const {
+    if (!HasUnsteadyAerodynamics()) {
+        return;
+    }
+    const auto tag = kUnsteadyAeroCheckpointTag;
+    const auto n_bodies = static_cast<uint64_t>(bodies.size());
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+    output.write(reinterpret_cast<const char*>(&tag), sizeof(tag));
+    output.write(reinterpret_cast<const char*>(&n_bodies), sizeof(n_bodies));
+    for (const auto& body : bodies) {
+        const auto has_unsteady = static_cast<uint8_t>(body.unsteady ? 1U : 0U);
+        output.write(reinterpret_cast<const char*>(&has_unsteady), sizeof(has_unsteady));
+        if (body.unsteady) {
+            body.unsteady->WriteToFile(output);
+        }
+    }
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+}
+
+bool Aerodynamics::ReadUnsteadyStatesFromFile(std::istream& input) {
+    auto tag = uint64_t{};
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+    input.read(reinterpret_cast<char*>(&tag), sizeof(tag));
+    if (!input) {
+        input.clear();
+        return false;
+    }
+    if (tag != kUnsteadyAeroCheckpointTag) {
+        throw std::runtime_error("Checkpoint file: unrecognized unsteady aerodynamics data block");
+    }
+    auto n_bodies = uint64_t{};
+    input.read(reinterpret_cast<char*>(&n_bodies), sizeof(n_bodies));
+    if (!input || n_bodies != bodies.size()) {
+        throw std::runtime_error("Checkpoint file: aerodynamic body count mismatch");
+    }
+    for (auto& body : bodies) {
+        auto has_unsteady = uint8_t{};
+        input.read(reinterpret_cast<char*>(&has_unsteady), sizeof(has_unsteady));
+        if ((has_unsteady != 0U) != body.unsteady.has_value()) {
+            throw std::runtime_error(
+                "Checkpoint file: unsteady aerodynamics configuration does not match"
+            );
+        }
+        if (body.unsteady) {
+            body.unsteady->ReadFromFile(input);
+        }
+    }
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+    return true;
 }
 
 void Aerodynamics::CalculateNodalLoads() {

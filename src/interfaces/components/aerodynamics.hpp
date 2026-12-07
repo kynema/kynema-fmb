@@ -3,6 +3,8 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <iosfwd>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -10,6 +12,7 @@
 #include "aerodynamics_input.hpp"
 #include "interfaces/host_state.hpp"
 #include "model/node.hpp"
+#include "unsteady_aerodynamics.hpp"
 
 namespace kynema_fmb::interfaces::components {
 
@@ -22,6 +25,40 @@ std::array<double, 6> CalculateAerodynamicLoad(
     std::span<const double> cm_polar, double chord, double delta_s, double fluid_density,
     std::span<const double, 3> con_force, std::span<const double, 4> qqr,
     std::array<double, 3>& v_rel, double& aoa, double& cn, double& ct, double& cm
+);
+
+/**
+ * @brief Relative velocity (v_inflow - v_motion) in the section frame with the spanwise (local x)
+ * component removed
+ */
+std::array<double, 3> CalculateLocalRelativeVelocity(
+    std::span<const double, 3> v_inflow, std::span<const double, 3> v_motion,
+    std::span<const double, 4> qqr
+);
+
+/**
+ * @brief Compute the unsteady aerodynamics model inputs for a section
+ *
+ * @param v_rel_local Relative velocity at the aerodynamic center in the section frame
+ * @param omega_global Angular velocity of the section in global coordinates
+ * @param qqr Section orientation quaternion
+ * @param d34 Distance from the aerodynamic center to the 3/4 chord point
+ */
+UnsteadyAeroSectionInputs CalculateUnsteadyAeroInputs(
+    std::span<const double, 3> v_rel_local, std::span<const double, 3> omega_global,
+    std::span<const double, 4> qqr, double d34
+);
+
+/**
+ * @brief Compute section loads from aerodynamic coefficients
+ *
+ * @details Shared by the steady and unsteady formulations: the coefficients are projected onto the
+ * section frame using the angle of attack at the aerodynamic center.
+ */
+std::array<double, 6> CalculateAerodynamicLoadFromCoefficients(
+    std::span<double, 3> ref_axis_moment, std::span<const double, 3> v_rel_local, double aoa,
+    double cl, double cd, double cm, double chord, double delta_s, double fluid_density,
+    std::span<const double, 3> con_force, std::span<const double, 4> qqr, double& cn, double& ct
 );
 
 std::array<double, 3> CalculateConMotionVector(
@@ -159,6 +196,15 @@ public:
     /// @brief Flattened matrix to interpolate motion derivatives from beam nodes to aerodynamic
     /// sections (used for section width calculation)
     std::vector<double> shape_deriv_jac;
+
+    //--------------------------------------------------------------------------
+    // Unsteady aerodynamics (time history)
+    //--------------------------------------------------------------------------
+
+    /// @brief Unsteady aerodynamics (dynamic stall) model, including its state history.
+    /// Empty when unsteady aerodynamics is disabled, in which case all data above is
+    /// recomputed from the current kinematics at every evaluation and no history is kept.
+    std::optional<UnsteadyAerodynamics> unsteady;
 
 private:
     static std::vector<double> ExtractSectionXi(const AerodynamicBodyInput& input);
@@ -318,7 +364,30 @@ public:
 
     void SetAerodynamicLoads(std::span<const std::array<double, 6>> aerodynamic_loads);
 
+    /**
+     * @brief Calculate aerodynamic loads using steady polars
+     * @throws std::logic_error if unsteady aerodynamics is enabled for this body (time required)
+     */
     void CalculateAerodynamicLoads(double fluid_density);
+
+    /**
+     * @brief Calculate aerodynamic loads at the given time
+     *
+     * @details If unsteady aerodynamics is enabled, the model states are advanced from the last
+     * committed time to `time` (see UnsteadyAerodynamics::Evaluate). The committed history is not
+     * modified, so this may be called repeatedly for the same step. Otherwise `time` is ignored
+     * and steady polars are used.
+     */
+    void CalculateAerodynamicLoads(double fluid_density, double time);
+
+    /// @brief Accept the latest unsteady aerodynamics evaluation as history (no-op if steady)
+    void CommitUnsteadyStates();
+
+    /// @brief Save the unsteady aerodynamics history (no-op if steady)
+    void SaveState();
+
+    /// @brief Restore the unsteady aerodynamics history (no-op if steady)
+    void RestoreState();
 
     void CalculateNodalLoads();
 
@@ -358,7 +427,31 @@ public:
 
     void SetAerodynamicLoads(std::span<const std::vector<std::array<double, 6>>> body_aero_loads);
 
+    /// @brief Calculate aerodynamic loads using steady polars (all bodies must be steady)
     void CalculateAerodynamicLoads(double fluid_density);
+
+    /// @brief Calculate aerodynamic loads at the given time (steady or unsteady per body)
+    void CalculateAerodynamicLoads(double fluid_density, double time);
+
+    /// @brief True if any body uses unsteady aerodynamics
+    [[nodiscard]] bool HasUnsteadyAerodynamics() const;
+
+    /// @brief Accept the latest unsteady aerodynamics evaluation as history; call once per
+    /// converged time step
+    void CommitUnsteadyStates();
+
+    /// @brief Save unsteady aerodynamics history (for predictor-corrector schemes)
+    void SaveState();
+
+    /// @brief Restore unsteady aerodynamics history saved by SaveState()
+    void RestoreState();
+
+    /// @brief Write unsteady aerodynamics history to a binary checkpoint stream
+    void WriteUnsteadyStatesToFile(std::ostream& output) const;
+
+    /// @brief Read unsteady aerodynamics history from a binary checkpoint stream
+    /// @return false if the stream holds no unsteady aerodynamics data (e.g. older checkpoint)
+    bool ReadUnsteadyStatesFromFile(std::istream& input);
 
     void CalculateNodalLoads();
 

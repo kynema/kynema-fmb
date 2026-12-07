@@ -37,11 +37,6 @@ TurbineInterface::TurbineInterface(
       host_constraints(constraints),
       gearbox_ratio(turbine_input.gearbox_ratio),
       generator_efficiency(turbine_input.generator_efficiency) {
-    // If checkpoint file path is provided for restart
-    if (!turbine_input.checkpoint_file_path.empty()) {
-        this->ReadCheckpointFile(turbine_input.checkpoint_file_path);
-    }
-
     // If aerodynamics are enabled
     if (aerodynamics_input.is_enabled) {
         auto aero_inputs = std::vector<components::AerodynamicBodyInput>{};
@@ -56,7 +51,8 @@ TurbineInterface::TurbineInterface(
             );
             aero_inputs.emplace_back(
                 blade, blade_node_ids,
-                aerodynamics_input.aero_inputs[aerodynamics_input.airfoil_map[blade]]
+                aerodynamics_input.aero_inputs[aerodynamics_input.airfoil_map[blade]],
+                aerodynamics_input.unsteady
             );
         }
         // If there are more entries in the airfoil inputs than blades in the turbine
@@ -70,10 +66,17 @@ TurbineInterface::TurbineInterface(
             );
             aero_inputs.emplace_back(
                 num_turbine_blades, tower_node_ids,
-                aerodynamics_input.aero_inputs[aerodynamics_input.airfoil_map.back()]
+                aerodynamics_input.aero_inputs[aerodynamics_input.airfoil_map.back()],
+                aerodynamics_input.unsteady
             );
         }
         aerodynamics = std::make_unique<components::Aerodynamics>(aero_inputs, model.GetNodes());
+    }
+
+    // If checkpoint file path is provided for restart (after aerodynamics is constructed so that
+    // unsteady aerodynamics history can be restored)
+    if (!turbine_input.checkpoint_file_path.empty()) {
+        this->ReadCheckpointFile(turbine_input.checkpoint_file_path);
     }
 
     // Initialize controller if enabled
@@ -279,7 +282,9 @@ void TurbineInterface::UpdateAerodynamicLoads(
 
         aerodynamics->SetInflowFromFunction(inflow_function);
 
-        aerodynamics->CalculateAerodynamicLoads(fluid_density);
+        // Current time of the structural state (needed to advance unsteady aerodynamics states)
+        const auto time = static_cast<double>(this->state.time_step) * this->parameters.h;
+        aerodynamics->CalculateAerodynamicLoads(fluid_density, time);
 
         aerodynamics->CalculateNodalLoads();
     }
@@ -308,6 +313,11 @@ bool TurbineInterface::Step() {
         return false;
     }
 
+    // Step accepted: the unsteady aerodynamics evaluation used for this step becomes history
+    if (this->aerodynamics) {
+        this->aerodynamics->CommitUnsteadyStates();
+    }
+
     {
         auto update_region = Kokkos::Profiling::ScopedRegion("Update Host Values");
         // Update the host state with current node motion
@@ -328,11 +338,17 @@ bool TurbineInterface::Step() {
 
 void TurbineInterface::SaveState() {
     CopyStateData(this->state_save, this->state);
+    if (this->aerodynamics) {
+        this->aerodynamics->SaveState();
+    }
 }
 
 void TurbineInterface::RestoreState() {
     // Copy saved state back to current state
     CopyStateData(this->state, this->state_save);
+    if (this->aerodynamics) {
+        this->aerodynamics->RestoreState();
+    }
 
     // Update the host state with current node motion
     this->host_state.CopyFromState(this->state);
@@ -654,6 +670,11 @@ void TurbineInterface::WriteCheckpointFile(const std::string& file_path) const {
 
     // Write state to checkpoint file
     WriteStateToFile(checkpoint_file, this->state);
+
+    // Append unsteady aerodynamics history (written only if unsteady aerodynamics is enabled)
+    if (this->aerodynamics) {
+        this->aerodynamics->WriteUnsteadyStatesToFile(checkpoint_file);
+    }
 }
 
 void TurbineInterface::ReadCheckpointFile(const std::string& file_path) {
@@ -665,6 +686,12 @@ void TurbineInterface::ReadCheckpointFile(const std::string& file_path) {
 
     // Read state from checkpoint file
     ReadStateFromFile(checkpoint_file, this->state);
+
+    // Read unsteady aerodynamics history, if present. Older checkpoints without this data leave
+    // the model uninitialized, so it starts from steady states at the first evaluation.
+    if (this->aerodynamics && this->aerodynamics->HasUnsteadyAerodynamics()) {
+        this->aerodynamics->ReadUnsteadyStatesFromFile(checkpoint_file);
+    }
 
     // Update the host state with current node motion
     this->host_state.CopyFromState(this->state);

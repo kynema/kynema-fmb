@@ -99,10 +99,12 @@ public:
      */
     [[nodiscard]] bool Step();
 
-    /// @brief Saves the current state for potential restoration (in correction step)
+    /// @brief Saves the current state (structure and unsteady aerodynamics history) for potential
+    /// restoration (in correction step)
     void SaveState();
 
-    /// @brief Restores the previously saved state (in correction step)
+    /// @brief Restores the previously saved state (structure and unsteady aerodynamics history)
+    /// (in correction step)
     void RestoreState();
 
     /// @brief Return a reference of the model owned by this interface
