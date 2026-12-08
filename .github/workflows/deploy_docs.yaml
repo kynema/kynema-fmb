@@ -13,6 +13,8 @@ concurrency:
 jobs:
   Deploy-Docs:
     runs-on: ubuntu-24.04
+    env:
+      SPACK_SPEC: "kynema-fmb+klu+rosco+superlu~superlu-mt+tests+umfpack"
     steps:
       - name: Clone repository
         uses: actions/checkout@v6
@@ -21,8 +23,7 @@ jobs:
         uses: actions/cache@v3
         with:
           path: ${{ runner.workspace }}/spack
-          key: linux-spack_v7-openblas-0.3.33
-          restore-keys: linux-spack_v7
+          key: linux-spack_v7
       - name: Install Dependencies
         run: |
           if [ ! -f "${{runner.workspace}}/spack/share/spack/setup-env.sh" ]; then
@@ -31,7 +32,7 @@ jobs:
           source ${{runner.workspace}}/spack/share/spack/setup-env.sh
           spack compiler find
           spack external find
-          spack install --only dependencies 'kynema-fmb+klu+rosco+superlu~superlu-mt+tests+umfpack ^openblas@=0.3.33'
+          spack install --only dependencies "${SPACK_SPEC}"
           source .github/workflows/setup-json-dependency.sh
           setup_json_dependency
       - name: Set up Python
@@ -47,8 +48,7 @@ jobs:
       - name: Build Kynema-FMB with documentation
         run: |
           source ${{runner.workspace}}/spack/share/spack/setup-env.sh
-          spack load eigen kokkos-kernels yaml-cpp netcdf-c suite-sparse superlu
-          cmake -B ${{runner.workspace}}/build \
+          spack build-env "${SPACK_SPEC}" cmake -B ${{runner.workspace}}/build \
             -DKYNEMA_FMB_ENABLE_TESTS=OFF \
             -DKYNEMA_FMB_ENABLE_DOCUMENTATION=ON \
             -DKYNEMA_FMB_ENABLE_KLU=ON \
@@ -56,7 +56,7 @@ jobs:
             -DKYNEMA_FMB_ENABLE_SUPERLU=ON \
             -DCMAKE_BUILD_TYPE=Release \
             ${{github.workspace}}
-          cmake --build ${{runner.workspace}}/build
+          spack build-env "${SPACK_SPEC}" cmake --build ${{runner.workspace}}/build
       - name: Deploy documentation
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: peaceiris/actions-gh-pages@v4
