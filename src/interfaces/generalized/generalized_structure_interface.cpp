@@ -314,6 +314,10 @@ Model GeneralStructureInterface::BuildModel(
             );
             output_description["type"] = "turbine";
             AddTurbine(model, item, output_description, map_node_input_to_id);
+        } else if (type == "bc6constraint") {
+            output_description["type"] = "bc6constraint";
+            AddBC6Constraint(model, item, output_description,
+                map_node_input_to_id, map_constraint_input_to_id);
         } else {
             throw std::runtime_error("Unknown component type: " + type);
         }
@@ -333,6 +337,17 @@ void GeneralStructureInterface::RegisterNodeName(
         throw std::invalid_argument("Duplicate node name '" + name + "' in node_names");
     }
     map_node_input_to_id[name] = id;
+}
+
+void GeneralStructureInterface::RegisterConstraintName(
+    YAML::Node map_constraint_input_to_id, const std::string& name, size_t id
+) {
+    // Const access so the lookup does not insert an entry
+    const YAML::Node& existing = map_constraint_input_to_id;
+    if (existing[name]) {
+        throw std::invalid_argument("Duplicate constraint name '" + name + "'");
+    }
+    map_constraint_input_to_id[name] = id;
 }
 
 void GeneralStructureInterface::AddTurbine(
@@ -775,6 +790,55 @@ void GeneralStructureInterface::AddBeam(
             RegisterNodeName(map_node_input_to_id, last_name.as<std::string>(), beam.nodes.back().id);
         }
     }
+}
+
+void GeneralStructureInterface::AddBC6Constraint(
+    Model& model, const YAML::Node& constraint_description, YAML::Node& output_description,
+    YAML::Node map_node_input_to_id, YAML::Node& map_constraint_input_to_id
+) {
+    
+    const auto node_name = constraint_description["node"].as<std::string>();
+    const YAML::Node& node_map = map_node_input_to_id;
+    const auto node_entry = node_map[node_name];
+    if (!node_entry) {
+        throw std::invalid_argument(
+            "Constraint references undefined node name '" + node_name + "'"
+        );
+    }
+    const auto node_id = node_entry.as<size_t>();
+
+    // Each row: [time, x, y, z, qw, qx, qy, qz]
+    std::vector<std::array<double, 8>> time_history;
+    if (const auto history_node = constraint_description["time_history"]) {
+        time_history = history_node.as<std::vector<std::array<double, 8>>>();
+    }
+    if (time_history.empty()) {
+        // No prescribed motion: hold at zero displacement and identity rotation from t = 0
+        time_history.push_back({0., 0., 0., 0., 1., 0., 0., 0.});
+    }
+    for (auto i : std::views::iota(1U, time_history.size())) {
+        if (time_history[i][0] < time_history[i - 1][0]) {
+            throw std::invalid_argument("bc6 constraint time_history times must be increasing");
+        }
+    }
+
+    std::array<double, 7> initial_displacement{};
+    std::copy(
+        time_history.front().begin() + 1, time_history.front().end(),
+        initial_displacement.begin()
+    );
+
+    const auto constraint_id = model.AddPrescribedBC(node_id, initial_displacement);
+
+    output_description["constraint_id"] = constraint_id;
+    output_description["node_id"] = node_id;
+    output_description["time_history"] = time_history;
+
+    if (const auto name = constraint_description["constraint_name"]) {
+        RegisterConstraintName(map_constraint_input_to_id, name.as<std::string>(), constraint_id);
+    }
+
+
 }
 
 }  // namespace kynema_fmb::interfaces

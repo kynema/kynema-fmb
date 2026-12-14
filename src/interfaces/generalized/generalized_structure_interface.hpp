@@ -158,6 +158,11 @@ private:
         YAML::Node map_node_input_to_id, const std::string& name, size_t id
     );
 
+    // Same approach for constraint names
+    static void RegisterConstraintName(
+        YAML::Node map_constraint_input_to_id, const std::string& name, size_t id
+    );
+
     static void AddTurbine(
         Model& model, const YAML::Node& turbine_description, YAML::Node& output_description,
         YAML::Node map_node_input_to_id
@@ -172,6 +177,13 @@ private:
         Model& model, const YAML::Node& beam_description, YAML::Node& output_description,
         YAML::Node map_node_input_to_id
     );
+
+    static void AddBC6Constraint(
+        Model& model, const YAML::Node& constraint_description, YAML::Node& output_description,
+        YAML::Node map_node_input_to_id, YAML::Node& map_constraint_input_to_id
+    );
+
+
 
 };
 

@@ -101,9 +101,10 @@ components:
     - *beam_k
     - *beam_k
     - *beam_k
-- type: constraint
-  constraint_type : bc6
+- type: bc6constraint
   node : beam0node0
+  constraint_name : FixBeam0Node0 # optional, adds to an output area.
   time_history :  # time, disp, quaternion. Linear interp, extrapolate constant.
+  # time history is optional, defaults to no displacements.
   - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
-  - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+  - [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] # TODO: Doesn't yet actually do the prescribed motion.
