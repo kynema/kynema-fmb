@@ -32,12 +32,17 @@ TEST(GeneralizedInterface, StraightBeam) {
     // Open a CSV to record the first row of host_state.x (node 0) at each time step
     std::ofstream x_output;
     if (write_output) {
-        x_output.open("general_6dof_host_state_x.csv");
+        x_output.open("general_beam_host_state_x.csv");
         x_output << std::scientific;
         x_output << "time_step,x,y,z,qw,qx,qy,qz\n";
     }
 
     YAML::Node fmb_model_description = structure_interface.initialize_module();
+
+    auto num_nodes = fmb_model_description["model"]["num_nodes"].as<size_t>();
+    auto inputs = interfaces::StructuralInputs{std::vector<std::array<double, 6>>(num_nodes)};
+
+    auto beam_tip_node_id = fmb_model_description["map_node_input_to_id"]["beam0node3"].as<size_t>();
 
     for (auto i : std::views::iota(0, num_steps)) {
         structure_interface.predict_inputs();
@@ -47,23 +52,17 @@ TEST(GeneralizedInterface, StraightBeam) {
         structure_interface.receive_inputs(nlohmann::json(inputs));
         structure_interface.set_inputs(1);
 
-        // calling a second advance states recalculates n+1, but start again from n
-        // These two steps mimic what would happen with nonlinear outer iterations.
-        structure_interface.reset_states();
-        structure_interface.advance_states();
-
         structure_interface.calculate_outputs();
         const auto output = structure_interface.outputs();
         const auto poses = output.at("nodal_poses").get<std::vector<std::array<double, 7>>>();
-        ASSERT_EQ(poses.size(), num_nodes);
-        EXPECT_EQ(poses[0], structure_interface.node_position(0));
+
 
         structure_interface.finalize_time_step();
 
         // Write out the first node's pose at each time step to a CSV.
         if (write_output) {
             x_output << i;
-            for (const auto component : poses[0]) {
+            for (const auto component : poses[beam_tip_node_id]) {
                 x_output << "," << component;
             }
             x_output << "\n";

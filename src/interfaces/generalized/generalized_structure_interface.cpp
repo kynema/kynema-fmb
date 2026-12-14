@@ -230,10 +230,15 @@ void GeneralStructureInterface::reset_states() {
 }
 
 void GeneralStructureInterface::advance_states(size_t) {
-    auto converged =
+    const auto converged =
         Step(this->parameters, this->solver, this->elements, this->state, this->constraints);
 
-    // TODO : Throw an error if not converged?
+    if (!converged) {
+        throw std::runtime_error(
+            "Structural solver failed to converge at time index " +
+            std::to_string(this->time_index())
+        );
+    }
 }
 
 void GeneralStructureInterface::calculate_outputs(size_t) {
