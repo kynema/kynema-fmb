@@ -7,11 +7,10 @@
 #include <utility>
 
 // Turbine includes:
-#include "elements/beams/hollow_circle_properties.hpp"
-#include "interfaces/components/turbine_builder.hpp"
-
 #include <yaml-cpp/yaml.h>
 
+#include "elements/beams/hollow_circle_properties.hpp"
+#include "interfaces/components/turbine_builder.hpp"
 #include "model/model.hpp"
 #include "step/step.hpp"
 
@@ -67,9 +66,6 @@ GeneralStructureInterface::GeneralStructureInterface(
 
     // Maybe after model construction, parse through the model to figure out how many
     // of each type of constraint there are. Then allocate std::array for the data.
-    
-
-
 }
 
 //--------------------------------------------------------------------------
@@ -266,7 +262,6 @@ Model GeneralStructureInterface::BuildModel(
 
     // Add individual structural components to the model
     for (const auto& item : components) {
-
         // Add an entry to the output structure description
         components_out.push_back(YAML::Node());
 
@@ -295,9 +290,8 @@ Model GeneralStructureInterface::BuildModel(
 }
 
 void GeneralStructureInterface::AddTurbine(
-    Model& model,
-    const YAML::Node& turbine_description,
-    YAML::Node& output_description) {
+    Model& model, const YAML::Node& turbine_description, YAML::Node& output_description
+) {
     /* Do the full turbine initialization here */
 
     // Parameters from top level fmb input
@@ -402,7 +396,6 @@ void GeneralStructureInterface::AddTurbine(
         }
     }
 
-
     //--------------------------------------------------------------------------
     // Build Tower
     //--------------------------------------------------------------------------
@@ -413,7 +406,7 @@ void GeneralStructureInterface::AddTurbine(
     // Set tower parameters
     tower_builder
         .SetElementOrder(elem_order_tower)  // Set element order to num nodes -1
-        .PrescribedRootMotion(false);        // Fix displacement of tower base node
+        .PrescribedRootMotion(false);       // Fix displacement of tower base node
 
     // Add reference axis coordinates (WindIO uses Z-axis as reference axis)
     const auto t_ref_axis = wio_tower["outer_shape_bem"]["reference_axis"];
@@ -536,7 +529,6 @@ void GeneralStructureInterface::AddTurbine(
     // TODO : Likely need to store additional node ids for specific components here.
     //        However, I'm just going to wait and add those as needed.
 
-
     // Store Constraint IDs
     YAML::Node pitch_constraint_ids(YAML::NodeType::Sequence);
     for (const auto& constraint : turbine.blade_pitch) {
@@ -545,9 +537,7 @@ void GeneralStructureInterface::AddTurbine(
     output_description["pitch_constraint_ids"] = pitch_constraint_ids;
     output_description["rotor_constraint_id"] = turbine.shaft_base_to_azimuth.id;
     output_description["yaw_constraint_id"] = turbine.yaw_bearing_to_shaft_base.id;
-
 }
-
 
 void GeneralStructureInterface::Add6DOF(
     Model& model, const YAML::Node& dof6_description, YAML::Node& output_description
