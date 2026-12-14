@@ -1,9 +1,13 @@
 #include "generalized_structure_interface.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <ranges>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 // Turbine includes:
@@ -18,6 +22,28 @@ namespace kynema_fmb::interfaces {
 
 using DeviceType =
     Kokkos::Device<Kokkos::DefaultExecutionSpace, Kokkos::DefaultExecutionSpace::memory_space>;
+
+namespace {
+
+/// Reads a 6x6 matrix given in YAML as a list of 6 rows, each with 6 values
+std::array<std::array<double, 6>, 6> ReadMatrix6x6(const YAML::Node& node) {
+    if (!node.IsSequence() || node.size() != 6) {
+        throw std::invalid_argument("six_x_six matrix entries must have 6 rows");
+    }
+    std::array<std::array<double, 6>, 6> m{};
+    for (auto row : std::views::iota(0U, 6U)) {
+        const auto values = node[row].as<std::vector<double>>();
+        if (values.size() != 6) {
+            throw std::invalid_argument(
+                "six_x_six matrix rows must have 6 values, got " + std::to_string(values.size())
+            );
+        }
+        std::ranges::copy(values, m[row].begin());
+    }
+    return m;
+}
+
+}  // namespace
 
 GeneralStructureInterface::GeneralStructureInterface(
     const YAML::Node& structural_description, int id, bool enable_output
@@ -607,57 +633,117 @@ void GeneralStructureInterface::Add6DOF(
 void GeneralStructureInterface::AddBeam(
     Model& model, const YAML::Node& beam_description, YAML::Node& output_description
 ) {
+    // output_description is not populated yet (beam IDs will be added later)
+    static_cast<void>(output_description);
 
     auto builder = interfaces::components::BeamBuilder{};
 
-    const auto n_nodes = 4;
 
-    builder.SetElementOrder(n_nodes - 1)
-        .PrescribedRootMotion(false)
-        .SetRootPosition({0., 0., 0., 1., 0., 0., 0.})
-        .AddRefAxisTwist(0., 0.)
-        .AddRefAxisTwist(1., 0.);
+    builder.SetElementOrder(beam_description["element_order"].as<size_t>());
 
-    // Add reference axis coordinates and twist
-    const auto n_kps = 12;
-    for (auto i : std::views::iota(0, n_kps)) {
-        const auto s = static_cast<double>(i) / (n_kps - 1);
-        builder.AddRefAxisPoint(
-            s, {10. * s, 0., 0.}, interfaces::components::ReferenceAxisOrientation::X
-        );
+    //--------------------------------------------------------------------------
+    // Optional settings (defaults from BeamInput when omitted)
+    //--------------------------------------------------------------------------
+
+    if (const auto rule = beam_description["quadrature_rule"]) {
+        const auto rule_str = rule.as<std::string>();
+        if (rule_str == "gauss_lobatto") {
+            builder.SetQuadratureRule(components::BeamInput::QuadratureRule::GaussLobatto);
+        } else if (rule_str == "gauss_legendre") {
+            builder.SetQuadratureRule(components::BeamInput::QuadratureRule::GaussLegendre);
+        } else {
+            throw std::invalid_argument("Unknown beam quadrature_rule '" + rule_str + "'");
+        }
     }
 
-    // Beam section locations
-    const std::vector<double> section_s{0.,   0.05, 0.1,  0.15, 0.2,  0.25, 0.3,
-                                        0.35, 0.4,  0.45, 0.5,  0.55, 0.6,  0.65,
-                                        0.7,  0.75, 0.8,  0.85, 0.9,  0.95, 1.};
+    if (const auto style = beam_description["quadrature_style"]) {
+        const auto style_str = style.as<std::string>();
+        if (style_str == "segmented") {
+            builder.SetQuadratureStyle(components::BeamInput::QuadratureStyle::Segmented);
+        } else if (style_str == "whole_beam") {
+            builder.SetQuadratureStyle(components::BeamInput::QuadratureStyle::WholeBeam);
+        } else {
+            throw std::invalid_argument("Unknown beam quadrature_style '" + style_str + "'");
+        }
+    }
 
-    // Add reference axis coordinates and twist
-    for (const auto s : section_s) {
+    if (const auto refinement = beam_description["section_refinement"]) {
+        builder.SetSectionRefinement(refinement.as<size_t>());
+    }
+
+    if (const auto mu = beam_description["damping_mu"]) {
+        builder.SetDampingProperties(mu.as<std::array<double, 6>>());
+    }
+
+    if (const auto root = beam_description["root"]) {
+        if (root["position"]) {
+            builder.SetRootPosition(root["position"].as<std::array<double, 7>>());
+        }
+        if (root["velocity"]) {
+            builder.SetRootVelocity(root["velocity"].as<std::array<double, 6>>());
+        }
+        if (root["acceleration"]) {
+            builder.SetRootAcceleration(root["acceleration"].as<std::array<double, 6>>());
+        }
+    }
+
+    //--------------------------------------------------------------------------
+    // Reference axis and twist
+    //--------------------------------------------------------------------------
+
+    // Reference axis orientation applies to both reference axis points and sections
+    const auto ref_axis_str = beam_description["ref_axis_convention"].as<std::string>();
+    interfaces::components::ReferenceAxisOrientation ref_axis_conv{};
+    if (ref_axis_str == "X") {
+        ref_axis_conv = interfaces::components::ReferenceAxisOrientation::X;
+    } else if (ref_axis_str == "Z") {
+        ref_axis_conv = interfaces::components::ReferenceAxisOrientation::Z;
+    } else {
+        throw std::invalid_argument("Beam ref_axis_convention must be 'X' or 'Z', got '" + ref_axis_str + "'");
+    }
+
+    const auto& ref_axis_node = beam_description["reference_axis"];
+    const auto axis_grid = ref_axis_node["grid"].as<std::vector<double>>();
+    const auto axis_coords = ref_axis_node["coordinates"].as<std::vector<std::array<double, 3>>>();
+    if (axis_grid.size() != axis_coords.size()) {
+        throw std::invalid_argument("Beam reference_axis grid and coordinates sizes differ");
+    }
+    for (auto i : std::views::iota(0U, axis_grid.size())) {
+        builder.AddRefAxisPoint(axis_grid[i], axis_coords[i], ref_axis_conv);
+    }
+
+    // Twist is in radians
+    const auto twist_grid = beam_description["twist"]["grid"].as<std::vector<double>>();
+    const auto twist_values = beam_description["twist"]["values"].as<std::vector<double>>();
+    if (twist_grid.size() != twist_values.size()) {
+        throw std::invalid_argument("Beam twist grid and values sizes differ");
+    }
+    for (auto i : std::views::iota(0U, twist_grid.size())) {
+        builder.AddRefAxisTwist(twist_grid[i], twist_values[i]);
+    }
+
+    //--------------------------------------------------------------------------
+    // Section properties: shared grid with a full 6x6 mass and stiffness matrix per station
+    //--------------------------------------------------------------------------
+
+    const auto& six_x_six = beam_description["six_x_six"];
+    const auto section_grid = six_x_six["grid"].as<std::vector<double>>();
+    const auto& inertia_matrix = six_x_six["inertia_matrix"];
+    const auto& stiff_matrix = six_x_six["stiff_matrix"];
+    if (inertia_matrix.size() != section_grid.size() ||
+        stiff_matrix.size() != section_grid.size()) {
+        throw std::invalid_argument(
+            "Beam six_x_six inertia_matrix and stiff_matrix must have one entry per grid station"
+        );
+    }
+    for (auto i : std::views::iota(0U, section_grid.size())) {
         builder.AddSection(
-            s,
-            std::array{
-                std::array{8.538e-2, 0., 0., 0., 0., 0.},
-                std::array{0., 8.538e-2, 0., 0., 0., 0.},
-                std::array{0., 0., 8.538e-2, 0., 0., 0.},
-                std::array{0., 0., 0., 1.4433e-2, 0., 0.},
-                std::array{0., 0., 0., 0., 0.40972e-2, 0.},
-                std::array{0., 0., 0., 0., 0., 1.0336e-2},
-            },
-            std::array{
-                std::array{1368.17e3, 0., 0., 0., 0., 0.},
-                std::array{0., 88.56e3, 0., 0., 0., 0.},
-                std::array{0., 0., 38.78e3, 0., 0., 0.},
-                std::array{0., 0., 0., 16.9600e3, 17.6100e3, -0.3510e3},
-                std::array{0., 0., 0., 17.6100e3, 59.1200e3, -0.3700e3},
-                std::array{0., 0., 0., -0.3510e3, -0.3700e3, 141.470e3},
-            },
-            interfaces::components::ReferenceAxisOrientation::X
+            section_grid[i], ReadMatrix6x6(inertia_matrix[i]), ReadMatrix6x6(stiff_matrix[i]),
+            ref_axis_conv
         );
     }
 
-    auto beam = builder.Build(model);
-
+    [[maybe_unused]] auto beam = builder.Build(model);
 }
 
 }  // namespace kynema_fmb::interfaces
