@@ -1,0 +1,21 @@
+simulation:
+  duration: 0.07947019876630465
+  step_size: 0.125
+  n_steps: 7
+  is_dynamic_solve: false
+  gravity:
+  - 0.0
+  - 0.0
+  - -9.81
+  max_nonlinear_iterations: 10
+  absolute_convergence_tol: 1.0e-06
+  relative_convergence_tol: 0.0001
+  rho_inf : 0.9
+components:
+- type: beam
+  ref_axis : 'X'
+- type: constraint
+  constraint_type : bc6
+  time_history :  # time, disp, quaternion. Linear interp, extrapolate constant.
+  - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+  - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]

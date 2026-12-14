@@ -270,15 +270,18 @@ Model GeneralStructureInterface::BuildModel(
 
         const auto type = item["type"].as<std::string>();
 
-        if (type == "turbine") {
+        if (type == "6dof") {
+            output_description["type"] = "6dof";
+            Add6DOF(model, item, output_description);
+        } else if (type == "beam") {
+            output_description["type"] = "beam";
+            AddBeam(model, item, output_description);
+        } else if (type == "turbine") {
             throw std::invalid_argument(
                 "Turbine components are not yet fully supported by the generalized interface"
             );
             output_description["type"] = "turbine";
             AddTurbine(model, item, output_description);
-        } else if (type == "6dof") {
-            output_description["type"] = "6dof";
-            Add6DOF(model, item, output_description);
         } else {
             throw std::runtime_error("Unknown component type: " + type);
         }
@@ -598,6 +601,63 @@ void GeneralStructureInterface::Add6DOF(
             model.AddSpringElement(fixed_node_id, mass_node_id, k, l0);
         }
     }
+}
+
+
+void GeneralStructureInterface::AddBeam(
+    Model& model, const YAML::Node& beam_description, YAML::Node& output_description
+) {
+
+    auto builder = interfaces::components::BeamBuilder{};
+
+    const auto n_nodes = 4;
+
+    builder.SetElementOrder(n_nodes - 1)
+        .PrescribedRootMotion(false)
+        .SetRootPosition({0., 0., 0., 1., 0., 0., 0.})
+        .AddRefAxisTwist(0., 0.)
+        .AddRefAxisTwist(1., 0.);
+
+    // Add reference axis coordinates and twist
+    const auto n_kps = 12;
+    for (auto i : std::views::iota(0, n_kps)) {
+        const auto s = static_cast<double>(i) / (n_kps - 1);
+        builder.AddRefAxisPoint(
+            s, {10. * s, 0., 0.}, interfaces::components::ReferenceAxisOrientation::X
+        );
+    }
+
+    // Beam section locations
+    const std::vector<double> section_s{0.,   0.05, 0.1,  0.15, 0.2,  0.25, 0.3,
+                                        0.35, 0.4,  0.45, 0.5,  0.55, 0.6,  0.65,
+                                        0.7,  0.75, 0.8,  0.85, 0.9,  0.95, 1.};
+
+    // Add reference axis coordinates and twist
+    for (const auto s : section_s) {
+        builder.AddSection(
+            s,
+            std::array{
+                std::array{8.538e-2, 0., 0., 0., 0., 0.},
+                std::array{0., 8.538e-2, 0., 0., 0., 0.},
+                std::array{0., 0., 8.538e-2, 0., 0., 0.},
+                std::array{0., 0., 0., 1.4433e-2, 0., 0.},
+                std::array{0., 0., 0., 0., 0.40972e-2, 0.},
+                std::array{0., 0., 0., 0., 0., 1.0336e-2},
+            },
+            std::array{
+                std::array{1368.17e3, 0., 0., 0., 0., 0.},
+                std::array{0., 88.56e3, 0., 0., 0., 0.},
+                std::array{0., 0., 38.78e3, 0., 0., 0.},
+                std::array{0., 0., 0., 16.9600e3, 17.6100e3, -0.3510e3},
+                std::array{0., 0., 0., 17.6100e3, 59.1200e3, -0.3700e3},
+                std::array{0., 0., 0., -0.3510e3, -0.3700e3, 141.470e3},
+            },
+            interfaces::components::ReferenceAxisOrientation::X
+        );
+    }
+
+    auto beam = builder.Build(model);
+
 }
 
 }  // namespace kynema_fmb::interfaces

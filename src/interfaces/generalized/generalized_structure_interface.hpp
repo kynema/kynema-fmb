@@ -159,6 +159,10 @@ private:
     static void Add6DOF(
         Model& model, const YAML::Node& dof6_description, YAML::Node& output_description
     );
+
+    static void AddBeam(
+        Model& model, const YAML::Node& beam_description, YAML::Node& output_description
+    );
 };
 
 }  // namespace kynema_fmb::interfaces
