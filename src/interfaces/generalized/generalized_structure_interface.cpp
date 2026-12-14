@@ -283,6 +283,12 @@ Model GeneralStructureInterface::BuildModel(
         throw std::runtime_error("No structural components in input.");
     }
 
+    // Add a output field that has global user names for nodes -> FMB node id
+    YAML::Node map_node_input_to_id = model_description["map_node_input_to_id"];
+
+    // Do the same for constraints
+    YAML::Node map_constraint_input_to_id = model_description["map_constraint_input_to_id"];
+
     // Append a new empty entry to the components sequence
     YAML::Node components_out = model_description["components"];
 
@@ -298,16 +304,16 @@ Model GeneralStructureInterface::BuildModel(
 
         if (type == "6dof") {
             output_description["type"] = "6dof";
-            Add6DOF(model, item, output_description);
+            Add6DOF(model, item, output_description, map_node_input_to_id);
         } else if (type == "beam") {
             output_description["type"] = "beam";
-            AddBeam(model, item, output_description);
+            AddBeam(model, item, output_description, map_node_input_to_id);
         } else if (type == "turbine") {
             throw std::invalid_argument(
                 "Turbine components are not yet fully supported by the generalized interface"
             );
             output_description["type"] = "turbine";
-            AddTurbine(model, item, output_description);
+            AddTurbine(model, item, output_description, map_node_input_to_id);
         } else {
             throw std::runtime_error("Unknown component type: " + type);
         }
@@ -318,8 +324,20 @@ Model GeneralStructureInterface::BuildModel(
     return model;
 }
 
+void GeneralStructureInterface::RegisterNodeName(
+    YAML::Node map_node_input_to_id, const std::string& name, size_t id
+) {
+    // Const access so the lookup does not insert an entry
+    const YAML::Node& existing = map_node_input_to_id;
+    if (existing[name]) {
+        throw std::invalid_argument("Duplicate node name '" + name + "' in node_names");
+    }
+    map_node_input_to_id[name] = id;
+}
+
 void GeneralStructureInterface::AddTurbine(
-    Model& model, const YAML::Node& turbine_description, YAML::Node& output_description
+    Model& model, const YAML::Node& turbine_description, YAML::Node& output_description,
+    YAML::Node map_node_input_to_id
 ) {
     /* Do the full turbine initialization here */
 
@@ -569,7 +587,8 @@ void GeneralStructureInterface::AddTurbine(
 }
 
 void GeneralStructureInterface::Add6DOF(
-    Model& model, const YAML::Node& dof6_description, YAML::Node& output_description
+    Model& model, const YAML::Node& dof6_description, YAML::Node& output_description,
+    YAML::Node map_node_input_to_id
 ) {
     /* Add a 6DOF mass, this is currently just a rough sketch,
     these values should come from the yaml node */
@@ -629,15 +648,11 @@ void GeneralStructureInterface::Add6DOF(
     }
 }
 
-
 void GeneralStructureInterface::AddBeam(
-    Model& model, const YAML::Node& beam_description, YAML::Node& output_description
+    Model& model, const YAML::Node& beam_description, YAML::Node& output_description,
+    YAML::Node map_node_input_to_id
 ) {
-    // output_description is not populated yet (beam IDs will be added later)
-    static_cast<void>(output_description);
-
     auto builder = interfaces::components::BeamBuilder{};
-
 
     builder.SetElementOrder(beam_description["element_order"].as<size_t>());
 
@@ -699,7 +714,9 @@ void GeneralStructureInterface::AddBeam(
     } else if (ref_axis_str == "Z") {
         ref_axis_conv = interfaces::components::ReferenceAxisOrientation::Z;
     } else {
-        throw std::invalid_argument("Beam ref_axis_convention must be 'X' or 'Z', got '" + ref_axis_str + "'");
+        throw std::invalid_argument(
+            "Beam ref_axis_convention must be 'X' or 'Z', got '" + ref_axis_str + "'"
+        );
     }
 
     const auto& ref_axis_node = beam_description["reference_axis"];
@@ -730,8 +747,7 @@ void GeneralStructureInterface::AddBeam(
     const auto section_grid = six_x_six["grid"].as<std::vector<double>>();
     const auto& inertia_matrix = six_x_six["inertia_matrix"];
     const auto& stiff_matrix = six_x_six["stiff_matrix"];
-    if (inertia_matrix.size() != section_grid.size() ||
-        stiff_matrix.size() != section_grid.size()) {
+    if (inertia_matrix.size() != section_grid.size() || stiff_matrix.size() != section_grid.size()) {
         throw std::invalid_argument(
             "Beam six_x_six inertia_matrix and stiff_matrix must have one entry per grid station"
         );
@@ -743,7 +759,22 @@ void GeneralStructureInterface::AddBeam(
         );
     }
 
-    [[maybe_unused]] auto beam = builder.Build(model);
+    const auto beam = builder.Build(model);
+
+    //--------------------------------------------------------------------------
+    // Initialization Outputs
+    //--------------------------------------------------------------------------
+    output_description["beam_id"] = beam.beam_element_id;
+
+    // Map user-defined node names to model node IDs so later inputs can reference them
+    if (const auto node_names = beam_description["node_names"]) {
+        if (const auto first_name = node_names["first_node_name"]) {
+            RegisterNodeName(map_node_input_to_id, first_name.as<std::string>(), beam.nodes.front().id);
+        }
+        if (const auto last_name = node_names["last_node_name"]) {
+            RegisterNodeName(map_node_input_to_id, last_name.as<std::string>(), beam.nodes.back().id);
+        }
+    }
 }
 
 }  // namespace kynema_fmb::interfaces

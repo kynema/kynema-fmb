@@ -152,17 +152,27 @@ private:
      */
     static Model BuildModel(const YAML::Node& structural_description, YAML::Node& model_description);
 
+    // Helper function for mapping input names -> node id in model and keeping things up to date.
+    // Used within the BuildModel calls.
+    static void RegisterNodeName(
+        YAML::Node map_node_input_to_id, const std::string& name, size_t id
+    );
+
     static void AddTurbine(
-        Model& model, const YAML::Node& turbine_description, YAML::Node& output_description
+        Model& model, const YAML::Node& turbine_description, YAML::Node& output_description,
+        YAML::Node map_node_input_to_id
     );
 
     static void Add6DOF(
-        Model& model, const YAML::Node& dof6_description, YAML::Node& output_description
+        Model& model, const YAML::Node& dof6_description, YAML::Node& output_description,
+        YAML::Node map_node_input_to_id
     );
 
     static void AddBeam(
-        Model& model, const YAML::Node& beam_description, YAML::Node& output_description
+        Model& model, const YAML::Node& beam_description, YAML::Node& output_description,
+        YAML::Node map_node_input_to_id
     );
+
 };
 
 }  // namespace kynema_fmb::interfaces

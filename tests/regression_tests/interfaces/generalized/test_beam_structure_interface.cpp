@@ -16,7 +16,8 @@ This is intended to check the static deflection of a simple beam
 through the generalized structure interface
 */
 TEST(GeneralizedInterface, StraightBeam) {
-    const YAML::Node input_yaml = YAML::LoadFile("generalized_test_files/general_straight_beam_inputs.yaml");
+    const YAML::Node input_yaml =
+        YAML::LoadFile("generalized_test_files/general_straight_beam_inputs.yaml");
 
     const auto duration =
         input_yaml["simulation"]["duration"].as<double>();  // Simulation duration in seconds

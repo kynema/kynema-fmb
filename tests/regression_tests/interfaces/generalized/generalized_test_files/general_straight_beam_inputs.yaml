@@ -18,6 +18,9 @@ components:
   quadrature_style : segmented  # segmented | whole_beam
   section_refinement : 0
   damping_mu : [0., 0., 0., 0., 0., 0.]  # stiffness-proportional damping
+  node_names : 
+    first_node_name : beam0node0 # these are keys that can be referenced later
+    last_node_name : beam0node3
   root :
     position : [0., 0., 0., 1., 0., 0., 0.]  # x, y, z, qw, qx, qy, qz
     velocity : [0., 0., 0., 0., 0., 0.]
@@ -100,6 +103,7 @@ components:
     - *beam_k
 - type: constraint
   constraint_type : bc6
+  node : beam0node0
   time_history :  # time, disp, quaternion. Linear interp, extrapolate constant.
   - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
   - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
