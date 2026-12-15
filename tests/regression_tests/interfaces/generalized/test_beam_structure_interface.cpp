@@ -45,15 +45,15 @@ TEST(GeneralizedInterface, StraightBeam) {
     auto beam_tip_node_id = fmb_model_description["map_node_input_to_id"]["beam0node3"].as<size_t>();
 
     // Tip loads: [Fx, Fy, Fz, Mx, My, Mz]
-    constexpr double tip_fz = -7.;   // transverse force
-    constexpr double tip_mz = 3.;    // bending moment
+    constexpr double tip_fz = -7.;  // transverse force
+    constexpr double tip_mz = 3.;   // bending moment
     inputs.nodal_forces[beam_tip_node_id] = {0., 0., tip_fz, 0., 0., tip_mz};
 
     // Beam properties are uniform, so the first section station is representative
     const auto beam_yaml = input_yaml["components"][0];
     const auto ref_coords = beam_yaml["reference_axis"]["coordinates"];
-    const double length = ref_coords[ref_coords.size() - 1][0].as<double>() -
-                          ref_coords[0][0].as<double>();
+    const double length =
+        ref_coords[ref_coords.size() - 1][0].as<double>() - ref_coords[0][0].as<double>();
 
     const auto section = beam_yaml["six_x_six"];
     const double ei_y = section["stiff_matrix"][0][4][4].as<double>();
@@ -64,9 +64,8 @@ TEST(GeneralizedInterface, StraightBeam) {
     // Euler-Bernoulli cantilever tip deflection
     const double expected_tip_y = tip_mz * length * length / (2. * ei_z);
 
-    const double expected_tip_z = w * length * length * length * length / (8. * ei_y) 
-                                    + tip_fz * length * length * length / (3. * ei_y);
-
+    const double expected_tip_z = w * length * length * length * length / (8. * ei_y) +
+                                  tip_fz * length * length * length / (3. * ei_y);
 
     for (auto i : std::views::iota(0, num_steps)) {
         structure_interface.predict_inputs();
@@ -80,7 +79,6 @@ TEST(GeneralizedInterface, StraightBeam) {
         const auto output = structure_interface.outputs();
         const auto poses = output.at("nodal_poses").get<std::vector<std::array<double, 7>>>();
 
-
         structure_interface.finalize_time_step();
 
         // Write out the first node's pose at each time step to a CSV.
@@ -92,7 +90,8 @@ TEST(GeneralizedInterface, StraightBeam) {
             x_output << "\n";
         }
 
-        // Some of the remaining error is due to Euler-Bernoulli assumption in the analytical solution.
+        // Some of the remaining error is due to Euler-Bernoulli assumption in the analytical
+        // solution.
         ASSERT_NEAR(poses[beam_tip_node_id][1], expected_tip_y, 2.e-6);
         ASSERT_NEAR(poses[beam_tip_node_id][2], expected_tip_z, 1.e-5);
 

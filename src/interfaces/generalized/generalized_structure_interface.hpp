@@ -182,9 +182,6 @@ private:
         Model& model, const YAML::Node& constraint_description, YAML::Node& output_description,
         YAML::Node map_node_input_to_id, YAML::Node& map_constraint_input_to_id
     );
-
-
-
 };
 
 }  // namespace kynema_fmb::interfaces

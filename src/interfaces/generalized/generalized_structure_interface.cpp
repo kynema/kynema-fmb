@@ -321,8 +321,9 @@ Model GeneralStructureInterface::BuildModel(
             AddTurbine(model, item, output_description, map_node_input_to_id);
         } else if (type == "bc6constraint") {
             output_description["type"] = "bc6constraint";
-            AddBC6Constraint(model, item, output_description,
-                map_node_input_to_id, map_constraint_input_to_id);
+            AddBC6Constraint(
+                model, item, output_description, map_node_input_to_id, map_constraint_input_to_id
+            );
         } else {
             throw std::runtime_error("Unknown component type: " + type);
         }
@@ -789,10 +790,14 @@ void GeneralStructureInterface::AddBeam(
     // Map user-defined node names to model node IDs so later inputs can reference them
     if (const auto node_names = beam_description["node_names"]) {
         if (const auto first_name = node_names["first_node_name"]) {
-            RegisterNodeName(map_node_input_to_id, first_name.as<std::string>(), beam.nodes.front().id);
+            RegisterNodeName(
+                map_node_input_to_id, first_name.as<std::string>(), beam.nodes.front().id
+            );
         }
         if (const auto last_name = node_names["last_node_name"]) {
-            RegisterNodeName(map_node_input_to_id, last_name.as<std::string>(), beam.nodes.back().id);
+            RegisterNodeName(
+                map_node_input_to_id, last_name.as<std::string>(), beam.nodes.back().id
+            );
         }
     }
 }
@@ -801,14 +806,11 @@ void GeneralStructureInterface::AddBC6Constraint(
     Model& model, const YAML::Node& constraint_description, YAML::Node& output_description,
     YAML::Node map_node_input_to_id, YAML::Node& map_constraint_input_to_id
 ) {
-    
     const auto node_name = constraint_description["node"].as<std::string>();
     const YAML::Node& node_map = map_node_input_to_id;
     const auto node_entry = node_map[node_name];
     if (!node_entry) {
-        throw std::invalid_argument(
-            "Constraint references undefined node name '" + node_name + "'"
-        );
+        throw std::invalid_argument("Constraint references undefined node name '" + node_name + "'");
     }
     const auto node_id = node_entry.as<size_t>();
 
@@ -829,8 +831,7 @@ void GeneralStructureInterface::AddBC6Constraint(
 
     std::array<double, 7> initial_displacement{};
     std::copy(
-        time_history.front().begin() + 1, time_history.front().end(),
-        initial_displacement.begin()
+        time_history.front().begin() + 1, time_history.front().end(), initial_displacement.begin()
     );
 
     const auto constraint_id = model.AddPrescribedBC(node_id, initial_displacement);
@@ -842,8 +843,6 @@ void GeneralStructureInterface::AddBC6Constraint(
     if (const auto name = constraint_description["constraint_name"]) {
         RegisterConstraintName(map_constraint_input_to_id, name.as<std::string>(), constraint_id);
     }
-
-
 }
 
 }  // namespace kynema_fmb::interfaces
