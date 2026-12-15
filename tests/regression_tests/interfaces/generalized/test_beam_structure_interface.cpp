@@ -44,13 +44,37 @@ TEST(GeneralizedInterface, StraightBeam) {
 
     auto beam_tip_node_id = fmb_model_description["map_node_input_to_id"]["beam0node3"].as<size_t>();
 
+    // Tip loads: [Fx, Fy, Fz, Mx, My, Mz]
+    constexpr double tip_fz = -7.;   // transverse force
+    constexpr double tip_mz = 3.;    // bending moment
+    inputs.nodal_forces[beam_tip_node_id] = {0., 0., tip_fz, 0., 0., tip_mz};
+
+    // Beam properties are uniform, so the first section station is representative
+    const auto beam_yaml = input_yaml["components"][0];
+    const auto ref_coords = beam_yaml["reference_axis"]["coordinates"];
+    const double length = ref_coords[ref_coords.size() - 1][0].as<double>() -
+                          ref_coords[0][0].as<double>();
+
+    const auto section = beam_yaml["six_x_six"];
+    const double ei_y = section["stiff_matrix"][0][4][4].as<double>();
+    const double ei_z = section["stiff_matrix"][0][5][5].as<double>();
+    const double w = section["inertia_matrix"][0][0][0].as<double>() *
+                     input_yaml["simulation"]["gravity"][2].as<double>();
+
+    // Euler-Bernoulli cantilever tip deflection
+    const double expected_tip_y = tip_mz * length * length / (2. * ei_z);
+
+    const double expected_tip_z = w * length * length * length * length / (8. * ei_y) 
+                                    + tip_fz * length * length * length / (3. * ei_y);
+
+
     for (auto i : std::views::iota(0, num_steps)) {
         structure_interface.predict_inputs();
 
-        structure_interface.advance_states();
-
         structure_interface.receive_inputs(nlohmann::json(inputs));
         structure_interface.set_inputs(1);
+
+        structure_interface.advance_states();
 
         structure_interface.calculate_outputs();
         const auto output = structure_interface.outputs();
@@ -67,6 +91,10 @@ TEST(GeneralizedInterface, StraightBeam) {
             }
             x_output << "\n";
         }
+
+        // Some of the remaining error is due to Euler-Bernoulli assumption in the analytical solution.
+        ASSERT_NEAR(poses[beam_tip_node_id][1], expected_tip_y, 2.e-6);
+        ASSERT_NEAR(poses[beam_tip_node_id][2], expected_tip_z, 1.e-5);
 
         EXPECT_EQ(structure_interface.time_index(), i + 1);
         EXPECT_DOUBLE_EQ(structure_interface.get_time(), (i + 1) * time_step);

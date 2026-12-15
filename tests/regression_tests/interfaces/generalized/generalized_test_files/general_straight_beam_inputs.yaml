@@ -13,10 +13,10 @@ simulation:
   rho_inf : 0.9
 components:
 - type: beam
-  element_order : 8  # number of nodes - 1
-  quadrature_rule : gauss_lobatto  # gauss_lobatto | gauss_legendre
-  quadrature_style : segmented  # segmented | whole_beam
-  section_refinement : 0
+  element_order : 6  # number of nodes - 1
+  quadrature_rule : gauss_legendre  # gauss_lobatto | gauss_legendre
+  quadrature_style : whole_beam  # segmented | whole_beam
+  section_refinement : 11
   damping_mu : [0., 0., 0., 0., 0., 0.]  # stiffness-proportional damping
   node_names : 
     first_node_name : beam0node0 # these are keys that can be referenced later
@@ -75,9 +75,9 @@ components:
     - *beam_m
     stiff_matrix :  # one 6x6 per grid station
     - &beam_k
-      - [ 1.36817e+09,        0.,        0.,        0.,        0.,        0.]
-      - [          0.,   8.8e+07,        0.,        0.,        0.,        0.]
-      - [          0.,        0.,   3.8e+07,        0.,        0.,        0.]
+      - [ 1.36817e+11,        0.,        0.,        0.,        0.,        0.]
+      - [          0.,   8.8e+12,        0.,        0.,        0.,        0.]
+      - [          0.,        0.,   3.8e+12,        0.,        0.,        0.]
       - [          0.,        0.,        0.,     16960,        0.,        0.]
       - [          0.,        0.,        0.,        0.,     59120,        0.]
       - [          0.,        0.,        0.,        0.,        0.,    141470]
