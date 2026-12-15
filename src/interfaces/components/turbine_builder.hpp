@@ -194,7 +194,8 @@ public:
 
     /**
      * @brief Set simulation start time
-     * @param time The start time of the simulation for restart
+     * @param time The start time of the simulation for restart. Optional when restarting from
+     * a checkpoint file: the checkpoint time is used, and a nonzero value must match it.
      * @return Reference to the builder for method chaining
      */
     TurbineBuilder& SetStartTime(double time);

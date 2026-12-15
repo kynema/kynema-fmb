@@ -181,7 +181,9 @@ struct TurbineInput {
 
     /**
      * @brief Start time (s)
-     * @details Time at which to start the simulation
+     * @details Time at which to start the simulation. When restarting from a checkpoint that
+     * stores the time step index, the start time is taken from the checkpoint; a nonzero value
+     * set here must then match the checkpoint time or construction throws.
      */
     double start_time{0.};
 };
