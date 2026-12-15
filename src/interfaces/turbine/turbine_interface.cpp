@@ -762,6 +762,7 @@ bool TurbineInterface::ReadCheckpointFile(const std::string& file_path) {
 
     // Accept the checkpoint
     CopyStateData(this->state, restored_state);
+    Kokkos::deep_copy(this->state.x0, restored_state.x0);
 
     // Update the host state with current node motion
     this->host_state.CopyFromState(this->state);

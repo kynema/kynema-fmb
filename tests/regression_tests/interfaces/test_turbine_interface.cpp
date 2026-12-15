@@ -427,6 +427,51 @@ TEST(TurbineInterfaceTest, IEA15_Structure_Restart) {
         EXPECT_EQ(matching_builder.Build().GetTimeStepIndex(), checkpoint_step);
     }
 
+    // Controller initialization uses the checkpoint time with the default start time
+    {
+        auto controller_restart_builder = MakeIEA15StructureBuilder(time_step);
+        controller_restart_builder.Turbine()
+            .SetRestartFilePath(checkpoint_path);
+        controller_restart_builder.Controller()
+            .EnableController()
+            .EnablePitchControl()
+            .SetTimeStep(time_step)
+            .SetLibraryPath("./DISCON_ROTOR_TEST_CONTROLLER.dll")
+            .SetFunctionName("PITCH_CONTROLLER")
+            .SetInputFilePath("test_input_file")
+            .SetOutputFilePath("test_output_file");
+
+        auto controller_restart = controller_restart_builder.Build();
+        EXPECT_NEAR(
+            controller_restart.Turbine().blade_pitch_control[0],
+            2. * std::numbers::pi * checkpoint_step * time_step / 3.,
+            1e-6
+        );
+    }
+
+    // Controller initialization also uses the checkpoint time when it is explicitly matched
+    {
+        auto controller_restart_builder = MakeIEA15StructureBuilder(time_step);
+        controller_restart_builder.Turbine()
+            .SetRestartFilePath(checkpoint_path)
+            .SetStartTime(checkpoint_step * time_step);
+        controller_restart_builder.Controller()
+            .EnableController()
+            .EnablePitchControl()
+            .SetTimeStep(time_step)
+            .SetLibraryPath("./DISCON_ROTOR_TEST_CONTROLLER.dll")
+            .SetFunctionName("PITCH_CONTROLLER")
+            .SetInputFilePath("test_input_file")
+            .SetOutputFilePath("test_output_file");
+
+        auto controller_restart = controller_restart_builder.Build();
+        EXPECT_NEAR(
+            controller_restart.Turbine().blade_pitch_control[0],
+            2. * std::numbers::pi * checkpoint_step * time_step / 3.,
+            1e-6
+        );
+    }
+
     // A start time that does not match the checkpoint time is rejected
     {
         auto mismatched_builder = MakeIEA15StructureBuilder(time_step);
