@@ -151,7 +151,57 @@ std::array<double, 7> GeneralStructureInterface::node_position(size_t node) cons
     return result;
 }
 
+std::array<double, 7> GeneralStructureInterface::InterpolateBC6(
+    const YAML::Node& time_history, double t
+) {
+    const auto num_rows = time_history.size();
+    auto value = [&](size_t row, size_t col) {
+        return time_history[row][col].as<double>();
+    };
+
+    // First row with time > t
+    size_t upper = 0;
+    while (upper < num_rows && value(upper, 0) <= t) {
+        ++upper;
+    }
+
+    std::array<double, 7> disp{};
+    if (upper == 0 || upper == num_rows) {
+        const auto row = (upper == 0) ? 0 : num_rows - 1;
+        for (auto i : std::views::iota(0U, 7U)) {
+            disp[i] = value(row, i + 1);
+        }
+    } else {
+        const auto t0 = value(upper - 1, 0);
+        const auto alpha = (t - t0) / (value(upper, 0) - t0);
+        for (auto i : std::views::iota(0U, 7U)) {
+            disp[i] = (1. - alpha) * value(upper - 1, i + 1) + alpha * value(upper, i + 1);
+        }
+    }
+
+    const auto q_norm =
+        std::sqrt(disp[3] * disp[3] + disp[4] * disp[4] + disp[5] * disp[5] + disp[6] * disp[6]);
+    if (q_norm == 0.) {
+        throw std::runtime_error("bc6 constraint interpolated quaternion has zero norm");
+    }
+    for (auto i : std::views::iota(3U, 7U)) {
+        disp[i] /= q_norm;
+    }
+    return disp;
+}
+
 void GeneralStructureInterface::set_inputs(size_t iteration) {
+    // Apply prescribed displacements from the input deck at the time being solved (n+1).
+    const auto t_np1 = this->module_time + this->module_dt;
+    for (const auto& component : this->model_description["components"]) {
+        if (component["type"].as<std::string>() != "bc6constraint") {
+            continue;
+        }
+        this->constraints.UpdateDisplacement(
+            component["constraint_id"].as<size_t>(), InterpolateBC6(component["time_history"], t_np1)
+        );
+    }
+
     // The first iteration predicts forces; later iterations use coupled forces.
     if (iteration == 0)
         return;

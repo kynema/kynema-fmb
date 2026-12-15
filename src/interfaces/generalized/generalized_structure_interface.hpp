@@ -145,6 +145,10 @@ private:
     HostState<DeviceType> host_state;  ///< Host local copy of node state data
     HostConstraints<DeviceType> host_constraints;  ///< Host local copy of constraint data
 
+    /// Linearly interpolates a bc6 time_history ([t, x, y, z, qw, qx, qy, qz] rows) at time t,
+    /// extrapolating as constant and normalizing the quaternion
+    static std::array<double, 7> InterpolateBC6(const YAML::Node& time_history, double t);
+
     /**
      @brief Initializes everything for FMB
      @param structural_description Configuration parameters for the structure

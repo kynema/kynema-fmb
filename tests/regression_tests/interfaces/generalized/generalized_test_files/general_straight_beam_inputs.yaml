@@ -1,6 +1,6 @@
 simulation:
   duration: 0.07947019876630465
-  step_size: 0.125
+  step_size: 0.1
   n_steps: 7
   is_dynamic_solve: false
   gravity:
@@ -8,8 +8,8 @@ simulation:
   - 0.0
   - -9.81
   max_nonlinear_iterations: 10
-  absolute_convergence_tol: 1.0e-06
-  relative_convergence_tol: 0.0001
+  absolute_convergence_tol: 1.0e-07
+  relative_convergence_tol: 0.00001
   rho_inf : 0.9
 components:
 - type: beam
@@ -75,9 +75,9 @@ components:
     - *beam_m
     stiff_matrix :  # one 6x6 per grid station
     - &beam_k
-      - [ 1.36817e+11,        0.,        0.,        0.,        0.,        0.]
-      - [          0.,   8.8e+12,        0.,        0.,        0.,        0.]
-      - [          0.,        0.,   3.8e+12,        0.,        0.,        0.]
+      - [ 1.36817e+08,        0.,        0.,        0.,        0.,        0.]
+      - [          0.,   8.8e+07,        0.,        0.,        0.,        0.]
+      - [          0.,        0.,   3.8e+07,        0.,        0.,        0.]
       - [          0.,        0.,        0.,     16960,        0.,        0.]
       - [          0.,        0.,        0.,        0.,     59120,        0.]
       - [          0.,        0.,        0.,        0.,        0.,    141470]
@@ -106,5 +106,7 @@ components:
   constraint_name : FixBeam0Node0 # optional, adds to an output area.
   time_history :  # time, disp, quaternion. Linear interp, extrapolate constant.
   # time history is optional, defaults to no displacements.
-  - [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
-  - [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] # TODO: Doesn't yet actually do the prescribed motion.
+  - [0.0, 0.0,  0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+  - [0.1, 0.0,  0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+  - [0.2, 0.0,  0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+  - [0.3, 0.1, -0.1, 0.2, 0.9999619230641713, 0, -0.008726535498373935, 0] # 1 degree
