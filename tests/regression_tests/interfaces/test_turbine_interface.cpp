@@ -430,8 +430,7 @@ TEST(TurbineInterfaceTest, IEA15_Structure_Restart) {
     // Controller initialization uses the checkpoint time with the default start time
     {
         auto controller_restart_builder = MakeIEA15StructureBuilder(time_step);
-        controller_restart_builder.Turbine()
-            .SetRestartFilePath(checkpoint_path);
+        controller_restart_builder.Turbine().SetRestartFilePath(checkpoint_path);
         controller_restart_builder.Controller()
             .EnableController()
             .EnablePitchControl()
@@ -444,8 +443,7 @@ TEST(TurbineInterfaceTest, IEA15_Structure_Restart) {
         auto controller_restart = controller_restart_builder.Build();
         EXPECT_NEAR(
             controller_restart.Turbine().blade_pitch_control[0],
-            2. * std::numbers::pi * checkpoint_step * time_step / 3.,
-            1e-6
+            2. * std::numbers::pi * checkpoint_step * time_step / 3., 1e-6
         );
     }
 
@@ -467,8 +465,7 @@ TEST(TurbineInterfaceTest, IEA15_Structure_Restart) {
         auto controller_restart = controller_restart_builder.Build();
         EXPECT_NEAR(
             controller_restart.Turbine().blade_pitch_control[0],
-            2. * std::numbers::pi * checkpoint_step * time_step / 3.,
-            1e-6
+            2. * std::numbers::pi * checkpoint_step * time_step / 3., 1e-6
         );
     }
 
