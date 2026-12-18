@@ -92,8 +92,8 @@ Before building Kynema-FMB, you'll need the following:
 
 - C++ compiler that supports the C++20 standard
 - `CMake <https://cmake.org/>`_: the default build system for C++ projects, version 3.21 or later
-- `Kokkos <https://github.com/kokkos/kokkos>`_: core programming model for performance portability
-- `KokkosKernels <https://github.com/kokkos/kokkoskernels>`_: performance portable linear algebra library
+- `Kokkos <https://github.com/kokkos/kokkos>`_ (version 5 or later): core programming model for performance portability
+- `KokkosKernels <https://github.com/kokkos/kokkoskernels>`_ (version 5 or later): performance portable linear algebra library
 - `netCDF <https://github.com/Unidata/netcdf-c>`_: I/O data Format
 - `Suite-Sparse <https://github.com/DrTimothyAldenDavis/SuiteSparse>`_: For the KLU sparse direct solver.  Other solvers, such as SuperLU are also possible to use.
 - `Eigen <http://eigen.tuxfamily.org/>`_: For the Eigen linear algebra package
@@ -130,34 +130,36 @@ Install GoogleTest, netCDF, Suite-Sparse, and Eigen
 Install Kokkos and Kokkos Kernels
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+Kynema-FMB requires Kokkos version 5 or later.
+
 For a simple serial build
 
 .. code-block:: bash
 
-    spack install kokkos@4.7.02
-    spack install kokkos-kernels@4.7.02
+    spack install kokkos@5
+    spack install kokkos-kernels@5
 
 
 To compile with OpenMP support for parallelism on CPU based machines
 
 .. code-block:: bash
 
-    spack install kokkos@4.7.02+openmp
-    spack install kokkos-kernels@4.7.02+openmp
+    spack install kokkos@5+openmp
+    spack install kokkos-kernels@5+openmp
 
 To compile with CUDA support
 
 .. code-block:: bash
 
-    spack install kokkos@4.7.02+cuda+wrapper
-    spack install kokkos-kernels@4.7.02+cuda+cublas
+    spack install kokkos@5+cuda+wrapper
+    spack install kokkos-kernels@5+cuda+cublas
 
 To compile with ROCm support
 
 .. code-block:: bash
 
-    spack install kokkos@4.7.02+rocm
-    spack install kokkos-kernels@4.7.02+rocblas
+    spack install kokkos@5+rocm
+    spack install kokkos-kernels@5+rocblas
 
 Load the TPLs into your environment
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -196,7 +198,7 @@ For a CPU-based build which includes building unit tests, you can configure with
 
 .. code-block:: bash
 
-    cmake ../ -DKynema-FMB_ENABLE_KLU=ON
+    cmake ../ -DKYNEMA_FMB_ENABLE_KLU=ON
 
 If Kokkos was built with CUDA support, you will need to use the nvcc_wrapper for compilation.
 You will also get your choice of native CUDA solvers (CUDSS or cuSolverSP).
@@ -204,7 +206,7 @@ For best performance, CUDSS is currently recommended.
 
 .. code-block:: bash
 
-    cmake ../ -DCMAKE_CXX_COMPILER=nvcc_wrapper -DKynema-FMB_ENABLE_CUDSS=ON
+    cmake ../ -DCMAKE_CXX_COMPILER=nvcc_wrapper -DKYNEMA_FMB_ENABLE_CUDSS=ON
 
 You can also use any CPU-based direct solver with a CUDA build.
 You may want to do this to reduce memory usage on device, or it may be faster for your problem.
@@ -213,14 +215,14 @@ For this mode of operation, simply configure Kynema-FMB as
 
 .. code-block:: bash
 
-    cmake ../ -DCMAKE_CXX_COMPILER=nvcc_wrapper -DKynema-FMB_ENABLE_KLU=ON
+    cmake ../ -DCMAKE_CXX_COMPILER=nvcc_wrapper -DKYNEMA_FMB_ENABLE_KLU=ON
 
 If Kokkos was built with ROCm support, you will need to use the hipcc program for compilation.
 Currently, we do not support any native solvers for ROCm, so a CPU based solver (such as KLU) must be used.
 
 .. code-block:: bash
 
-    cmake ../ -DCMAKE_CXX_COMPILER=hipcc -DKynema-FMB_ENABLE_KLU=ON
+    cmake ../ -DCMAKE_CXX_COMPILER=hipcc -DKYNEMA_FMB_ENABLE_KLU=ON
 
 Build and Test
 ~~~~~~~~~~~~~~
@@ -248,18 +250,18 @@ To turn on this feature, configure CMake with the command
 
 .. code-block:: bash
 
-    cmake ../ -DKynema-FMB_ENABLE_ROSCO_CONTROLLER=ON
+    cmake ../ -DKYNEMA_FMB_ENABLE_ROSCO_CONTROLLER=ON
 
-This option will define the convenience global variable `Kynema-FMB_ROSCO_LIBRARY`, which is a string containing the location of the ROSCO library and can be used to initiaize Kynema-FMB's controller wrapper.
+This option will define the convenience global variable ``KYNEMA_FMB_ROSCO_LIBRARY``, which is a string containing the location of the ROSCO library and can be used to initialize Kynema-FMB's controller wrapper.
 
 Similarly, Kynema-FMB can call to OpenFAST's AeroDyn module as a shared library to provide an aerodynamic inflow model.
 To find this library, if it is in the system path, configure Kynema-FMB with the command
 
 .. code-block:: bash
 
-    cmake ../ -DKynema-FMB_ENABLE_OPENFAST_ADI=ON
+    cmake ../ -DKYNEMA_FMB_ENABLE_OPENFAST_ADI=ON
 
-This option will define the convenience global variable `Kynema-FMB_ADI_LIBRARY`, which is a string containing the location of the AeroDyn library, which can be used to initialize Kynema-FMB's AeroDyn inflow wrapper.
+This option will define the convenience global variable ``KYNEMA_FMB_ADI_LIBRARY``, which is a string containing the location of the AeroDyn library, which can be used to initialize Kynema-FMB's AeroDyn inflow wrapper.
 
 Build Options
 -------------
