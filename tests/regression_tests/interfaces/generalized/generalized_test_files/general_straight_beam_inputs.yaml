@@ -20,7 +20,7 @@ components:
   damping_mu : [0., 0., 0., 0., 0., 0.]  # stiffness-proportional damping
   node_names : 
     first_node_name : beam0node0 # these are keys that can be referenced later
-    last_node_name : beam0node3
+    last_node_name : beam0nodeN
   root :
     position : [0., 0., 0., 1., 0., 0., 0.]  # x, y, z, qw, qx, qy, qz
     velocity : [0., 0., 0., 0., 0., 0.]
