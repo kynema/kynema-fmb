@@ -87,8 +87,7 @@ public:
      * @return A reference to this BeamBuilder
      */
     BeamBuilder& SetDampingProperties(
-        const std::array<double, 6>& mu,
-        ReferenceAxisOrientation ref_axis = ReferenceAxisOrientation::X
+        const std::array<double, 6>& mu, ReferenceAxisOrientation ref_axis
     );
 
     /**
