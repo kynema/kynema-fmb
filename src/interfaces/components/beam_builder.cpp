@@ -32,9 +32,20 @@ BeamBuilder& BeamBuilder::ClearReferenceAxisPoints() {
     return *this;
 }
 
-BeamBuilder& BeamBuilder::SetDampingProperties(const std::array<double, 6>& mu) {
-    input.mu = mu;
-    return *this;
+BeamBuilder& BeamBuilder::SetDampingProperties(
+    const std::array<double, 6>& mu, ReferenceAxisOrientation ref_axis
+) {
+    if (ref_axis == ReferenceAxisOrientation::X) {
+        input.mu = mu;
+        return *this;
+    }
+    if (ref_axis == ReferenceAxisOrientation::Z) {
+        // Match the Z -> X rotation applied to sections (+90 deg about Y): Z-frame x, y, z map to
+        // -X, Y, X. Damping is applied per diagonal component, so only the ordering changes.
+        input.mu = {mu[2], mu[1], mu[0], mu[5], mu[4], mu[3]};
+        return *this;
+    }
+    throw std::invalid_argument("Invalid reference axis orientation");
 }
 
 BeamBuilder& BeamBuilder::AddRefAxisPoint(
