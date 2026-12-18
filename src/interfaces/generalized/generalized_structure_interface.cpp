@@ -757,10 +757,6 @@ void GeneralStructureInterface::AddBeam(
         builder.SetSectionRefinement(refinement.as<size_t>());
     }
 
-    if (const auto mu = beam_description["damping_mu"]) {
-        builder.SetDampingProperties(mu.as<std::array<double, 6>>());
-    }
-
     if (const auto root = beam_description["root"]) {
         if (root["position"]) {
             builder.SetRootPosition(root["position"].as<std::array<double, 7>>());
@@ -788,6 +784,11 @@ void GeneralStructureInterface::AddBeam(
         throw std::invalid_argument(
             "Beam ref_axis_convention must be 'X' or 'Z', got '" + ref_axis_str + "'"
         );
+    }
+
+    // Damping coefficients are given with respect to ref_axis_conv
+    if (const auto mu = beam_description["damping_mu"]) {
+        builder.SetDampingProperties(mu.as<std::array<double, 6>>(), ref_axis_conv);
     }
 
     const auto& ref_axis_node = beam_description["reference_axis"];

@@ -17,8 +17,7 @@ components:
   quadrature_rule : gauss_legendre  # gauss_lobatto | gauss_legendre
   quadrature_style : whole_beam  # segmented | whole_beam
   section_refinement : 11
-  damping_mu : [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]  # stiffness-proportional damping
-  # damping_mu : [0.5, 0.1, 0.5, 0.1, 0.5, 0.5]  # should work with ref:Z, but fails.
+  damping_mu : [0.2, 0.1, 0.2, 0.1, 0.2, 0.2]  # stiffness-proportional damping (follows ref_axis_convention)
   node_names :
     first_node_name : beam0node0 # these are keys that can be referenced later
     last_node_name : beam0nodeN
