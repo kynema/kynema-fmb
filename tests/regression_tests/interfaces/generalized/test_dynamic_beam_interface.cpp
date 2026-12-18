@@ -75,8 +75,7 @@ Details:
    not convergence.
 6. Includes damping.
 
-Later (not now):
-1. Change to giving the external force only after the step has solved. Verify convergence on that.
+Second test below checks on the convergence rate of the solver.
 */
 TEST(GeneralizedInterface, DynamicBeam) {
     const YAML::Node input_yaml =
@@ -141,6 +140,8 @@ TEST(GeneralizedInterface, DynamicBeam) {
         };
 
         structure_interface.predict_inputs();
+
+        // This test is always using the actual inputs to advance.
         structure_interface.receive_inputs(nlohmann::json(inputs));
         structure_interface.set_inputs(1);
 
@@ -171,6 +172,81 @@ TEST(GeneralizedInterface, DynamicBeam) {
         EXPECT_EQ(structure_interface.time_index(), i + 1);
         EXPECT_NEAR(structure_interface.get_time(), t_np1, 1.e-12);
     }
+}
+
+TEST(GeneralizedInterface, DynamicBeamConvergence) {
+    const auto time_step_list = std::array{0.01, 0.005, 0.0025};
+    constexpr double duration = 0.5;
+
+    // Tip y at the final time for each time step size
+    auto final_tip_y = std::vector<double>{};
+
+    for (const auto time_step : time_step_list) {
+        YAML::Node input_yaml =
+            YAML::LoadFile("generalized_test_files/general_dynamic_beam_inputs.yaml");
+
+        input_yaml["simulation"]["duration"] = duration;
+        input_yaml["simulation"]["step_size"] = time_step;
+
+        auto structure_interface = interfaces::GeneralStructureInterface(input_yaml);
+
+        const auto fmb_model_description = structure_interface.initialize_module();
+        const auto num_nodes = fmb_model_description["model"]["num_nodes"].as<size_t>();
+        const auto beam_tip_node_id =
+            fmb_model_description["map_node_input_to_id"]["beam0nodeN"].as<size_t>();
+
+        // Harmonic tip force along global Y, starting from rest
+        constexpr double force_amplitude = 5.;
+        constexpr double forcing_frequency = 2. * std::numbers::pi;  // rad/s
+
+        auto inputs = interfaces::StructuralInputs{std::vector<std::array<double, 6>>(num_nodes)};
+        const auto num_steps = static_cast<int>(std::round(duration / time_step));
+
+        for (auto i : std::views::iota(0, num_steps)) {
+            const double t_np1 = (i + 1) * time_step;
+
+            // Prescribe the force at time n+1 before solving the step
+            inputs.nodal_forces[beam_tip_node_id] = {
+                0., force_amplitude * std::sin(forcing_frequency * t_np1), 0., 0., 0., 0.
+            };
+
+            structure_interface.predict_inputs();
+
+            // Set inputs based on the predicted values
+            // This also sets user inputs based on input deck at zeroth iteration.
+            structure_interface.set_inputs(0);
+
+            // Advance states based on predicted inputs
+            // Here, the test is checking that the prediction
+            // is high enough order accuracy that the whole algorithm is good.
+            structure_interface.advance_states();
+
+            // Now give the actual inputs at this time so future predictions
+            // can be based on the actual inputs from past times.
+            structure_interface.receive_inputs(nlohmann::json(inputs));
+            structure_interface.set_inputs(1);
+
+            // Handling outputs
+            structure_interface.calculate_outputs();
+
+            structure_interface.finalize_time_step();
+        }
+
+        const auto poses = structure_interface.outputs()
+                               .at("nodal_poses")
+                               .get<std::vector<std::array<double, 7>>>();
+        final_tip_y.push_back(poses[beam_tip_node_id][1]);
+    }
+
+    // The analytical error is dominated by the single mode approximation, so check the
+    // self-convergence rate instead. Halving the time step should reduce the difference between
+    // successive solutions by a factor of 4 for a second order time integrator.
+    ASSERT_EQ(final_tip_y.size(), time_step_list.size());
+    const double diff_coarse = std::abs(final_tip_y[0] - final_tip_y[1]);
+    const double diff_fine = std::abs(final_tip_y[1] - final_tip_y[2]);
+    const double convergence_rate = std::log2(diff_coarse / diff_fine);
+    EXPECT_NEAR(convergence_rate, 2., 0.02)
+        << "diff_coarse = " << diff_coarse << ", diff_fine = " << diff_fine;
 }
 
 }  // namespace kynema_fmb::tests
