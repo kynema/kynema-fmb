@@ -5,47 +5,20 @@
 #include <numbers>
 #include <ranges>
 
-#include <Eigen/Geometry>
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>
 
-#include "elements/beams/hollow_circle_properties.hpp"
 #include "interfaces/generalized/generalized_structure_interface.hpp"
 
 namespace kynema_fmb::tests {
 
-/*
-Harmonically force a beam to verify the DynamicBeam Interface
+namespace {
 
-Details:
-1. Use initialization along the z-axis option since the other tests only used the x-axis init.
-2. Harmonic forcing at the tip node.
-3. Compare against an analytical solution for single mode response.
-3. Start out by prescribing all the inputs before updating states.
-4. Verify second convergence manually. The test only checks value at every time step
-   not convergence.
-5. Includes damping.
-
-Later (not now):
-1. Change to giving the external force only after the step has solved. Verify convergence on that.
-*/
-TEST(GeneralizedInterface, DynamicBeam) {
-    const YAML::Node input_yaml =
-        YAML::LoadFile("generalized_test_files/general_dynamic_beam_inputs.yaml");
-
-    const auto duration =
-        input_yaml["simulation"]["duration"].as<double>();  // Simulation duration in seconds
-    const auto time_step =
-        input_yaml["simulation"]["step_size"].as<double>();  // Time step for the simulation
-    const auto write_output{true};                           // Write output file
-
-    auto structure_interface = interfaces::GeneralStructureInterface(input_yaml);
-
-    const auto fmb_model_description = structure_interface.initialize_module();
-    const auto num_nodes = fmb_model_description["model"]["num_nodes"].as<size_t>();
-    const auto beam_tip_node_id =
-        fmb_model_description["map_node_input_to_id"]["beam0nodeN"].as<size_t>();
-
+/// Returns the analytical tip deflection y(t) of the beam for a harmonic tip force along global Y,
+/// starting from rest, using a single (first) cantilever bending mode
+auto CreateAnalyticalSolution(
+    const YAML::Node& input_yaml, double force_amplitude, double forcing_frequency
+) {
     // Beam properties are uniform, so the first section station is representative. The 'Z'
     // reference axis convention maps the input Z axis onto the model X axis and the sectional X
     // axis onto global -Z, so a tip force along global Y bends the beam about global Z using the
@@ -58,18 +31,6 @@ TEST(GeneralizedInterface, DynamicBeam) {
     const double ei = section["stiff_matrix"][0][3][3].as<double>();
     const double m = section["inertia_matrix"][0][0][0].as<double>();
     const double mu = beam_yaml["damping_mu"][3].as<double>();
-
-    // Initial state: beam lies along global X
-    structure_interface.calculate_outputs();
-    const auto initial_poses =
-        structure_interface.outputs().at("nodal_poses").get<std::vector<std::array<double, 7>>>();
-    ASSERT_NEAR(initial_poses[beam_tip_node_id][0], length, 1.e-10);
-    ASSERT_NEAR(initial_poses[beam_tip_node_id][1], 0., 1.e-10);
-    ASSERT_NEAR(initial_poses[beam_tip_node_id][2], 0., 1.e-10);
-
-    // Harmonic tip force along global Y, starting from rest
-    constexpr double force_amplitude = 5.;
-    constexpr double forcing_frequency = 2. * std::numbers::pi;  // rad/s
 
     // First cantilever bending mode, mass normalized so that the tip value is 2 / sqrt(m * L)
     constexpr double beta_l = 1.875;
@@ -92,12 +53,67 @@ TEST(GeneralizedInterface, DynamicBeam) {
 
     // See transient solution here:
     // https://www.ecoursesbook.com/cgi-bin/ebook.cgi?topic=dy&chap_sec=10.2&page=theory
-    const auto analytical_tip_y = [&](double t) {
+    return [=](double t) {
         const double q =
             a_sin * std::sin(forcing_frequency * t) + a_cos * std::cos(forcing_frequency * t) +
             std::exp(-zeta * omega * t) * (c1 * std::cos(omega_d * t) + c2 * std::sin(omega_d * t));
         return phi_tip * q;
     };
+}
+
+}  // namespace
+
+/*
+Harmonically force a beam to verify the DynamicBeam Interface
+
+Details:
+1. Use initialization along the z-axis option since the other tests only used the x-axis init.
+2. Harmonic forcing at the tip node.
+3. Compare against an analytical solution for single mode response.
+4. Start out by prescribing all the inputs before updating states.
+5. Verify second convergence manually. The test only checks value at every time step
+   not convergence.
+6. Includes damping.
+
+Later (not now):
+1. Change to giving the external force only after the step has solved. Verify convergence on that.
+*/
+TEST(GeneralizedInterface, DynamicBeam) {
+    const YAML::Node input_yaml =
+        YAML::LoadFile("generalized_test_files/general_dynamic_beam_inputs.yaml");
+
+    const auto duration =
+        input_yaml["simulation"]["duration"].as<double>();  // Simulation duration in seconds
+    const auto time_step =
+        input_yaml["simulation"]["step_size"].as<double>();  // Time step for the simulation
+    const auto write_output{true};                           // Write output file
+
+    auto structure_interface = interfaces::GeneralStructureInterface(input_yaml);
+
+    const auto fmb_model_description = structure_interface.initialize_module();
+    const auto num_nodes = fmb_model_description["model"]["num_nodes"].as<size_t>();
+    const auto beam_tip_node_id =
+        fmb_model_description["map_node_input_to_id"]["beam0nodeN"].as<size_t>();
+
+    // The 'Z' reference axis convention places the beam along global X
+    const auto ref_coords = input_yaml["components"][0]["reference_axis"]["coordinates"];
+    const double length =
+        ref_coords[ref_coords.size() - 1][2].as<double>() - ref_coords[0][2].as<double>();
+
+    // Initial state: beam lies along global X
+    structure_interface.calculate_outputs();
+    const auto initial_poses =
+        structure_interface.outputs().at("nodal_poses").get<std::vector<std::array<double, 7>>>();
+    ASSERT_NEAR(initial_poses[beam_tip_node_id][0], length, 1.e-10);
+    ASSERT_NEAR(initial_poses[beam_tip_node_id][1], 0., 1.e-10);
+    ASSERT_NEAR(initial_poses[beam_tip_node_id][2], 0., 1.e-10);
+
+    // Harmonic tip force along global Y, starting from rest
+    constexpr double force_amplitude = 5.;
+    constexpr double forcing_frequency = 2. * std::numbers::pi;  // rad/s
+
+    const auto analytical_tip_y =
+        CreateAnalyticalSolution(input_yaml, force_amplitude, forcing_frequency);
 
     std::ofstream tip_output;
     if (write_output) {
