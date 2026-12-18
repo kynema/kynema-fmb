@@ -246,6 +246,15 @@ External Controllers
 
 Wind turbine simulations often use shared library controllers to prescribe movements to blades.
 While Kynema-FMB supports calling to any shared library provided by the user, it can also detect the ROSCO controller if it is in the system path.
+
+The ROSCO controller must be installed before configuring Kynema-FMB with this option.
+Using spack, it can be installed with
+
+.. code-block:: bash
+
+    spack install rosco
+    spack load rosco
+
 To turn on this feature, configure CMake with the command
 
 .. code-block:: bash
@@ -255,6 +264,7 @@ To turn on this feature, configure CMake with the command
 This option will define the convenience global variable ``KYNEMA_FMB_ROSCO_LIBRARY``, which is a string containing the location of the ROSCO library and can be used to initialize Kynema-FMB's controller wrapper.
 
 Similarly, Kynema-FMB can call to OpenFAST's AeroDyn module as a shared library to provide an aerodynamic inflow model.
+The OpenFAST AeroDyn library must be installed before configuring Kynema-FMB with this option.
 To find this library, if it is in the system path, configure Kynema-FMB with the command
 
 .. code-block:: bash
@@ -291,5 +301,5 @@ CMake from the command line or through a GUI such as ccmake.
   of MULTI_le threads to run in parallel on CPU.
 - ``KYNEMA_FMB_ENABLE_CUDSS`` builds Kynema-FMB with cuDSS, the next generation sparse direct solver of CUDA; still in pre-release at the time of writing, it is the preferred CUDA based solver if the platform supports it.
 - ``KYNEMA_FMB_ENABLE_CUSOLVERSP`` builds Kynema-FMB with the cuSolverSP sparse direct solver.
-- ``KYNEMA_FMB_ENABLE_ROSCO_CONTROLLER`` detects the ROSCO controller shared library and defines the `Kynema-FMB_ROSCO_LIBRARY` variable
-- ``KYNEMA_FMB_ENABLE_OPENFAST_ADI`` detects the OpenFAST AeroDyn shared library and defines the `Kynema-FMB_ADI_LIBRARY` variable
+- ``KYNEMA_FMB_ENABLE_ROSCO_CONTROLLER`` detects the ROSCO controller shared library and defines the ``KYNEMA_FMB_ROSCO_LIBRARY`` variable
+- ``KYNEMA_FMB_ENABLE_OPENFAST_ADI`` detects the OpenFAST AeroDyn shared library and defines the ``KYNEMA_FMB_ADI_LIBRARY`` variable
