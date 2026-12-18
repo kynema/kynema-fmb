@@ -1,0 +1,110 @@
+simulation:
+  duration: 1.0
+  step_size: 0.01
+  n_steps: 7
+  is_dynamic_solve: true
+  gravity:
+  - 0.0
+  - 0.0
+  - 0.0
+  max_nonlinear_iterations: 10
+  absolute_convergence_tol: 1.0e-07
+  relative_convergence_tol: 0.00001
+  rho_inf : 1.0
+components:
+- type: beam
+  element_order : 6  # number of nodes - 1
+  quadrature_rule : gauss_legendre  # gauss_lobatto | gauss_legendre
+  quadrature_style : whole_beam  # segmented | whole_beam
+  section_refinement : 11
+  damping_mu : [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]  # stiffness-proportional damping
+  # damping_mu : [0.5, 0.1, 0.5, 0.1, 0.5, 0.5]  # should work with ref:Z, but fails.
+  node_names :
+    first_node_name : beam0node0 # these are keys that can be referenced later
+    last_node_name : beam0nodeN
+  root :
+    position : [0., 0., 0., 1., 0., 0., 0.]  # x, y, z, qw, qx, qy, qz
+    velocity : [0., 0., 0., 0., 0., 0.]
+    acceleration : [0., 0., 0., 0., 0., 0.]
+  ref_axis_convention : 'Z'  # 'X' or 'Z'
+  reference_axis :
+    grid : [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+    coordinates :
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 1.0]
+    - [0.0, 0.0, 2.0]
+    - [0.0, 0.0, 3.0]
+    - [0.0, 0.0, 4.0]
+    - [0.0, 0.0, 5.0]
+    - [0.0, 0.0, 6.0]
+    - [0.0, 0.0, 7.0]
+    - [0.0, 0.0, 8.0]
+    - [0.0, 0.0, 9.0]
+    - [0.0, 0.0, 10.0]
+  twist :  # radians
+    grid : [0.0, 1.0]
+    values : [0.0, 0.0]
+  six_x_six :  # full 6x6 matrix at each grid station (sectional frame)
+    grid : [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0]
+    inertia_matrix :  # one 6x6 per grid station
+    - &beam_m
+      - [ 1.0,   0. ,   0. ,   0. ,     0. ,    0. ]
+      - [ 0. ,   1.0,   0. ,   0. ,     0. ,    0. ]
+      - [ 0. ,   0. ,   1.0,   0. ,     0. ,    0. ]
+      - [ 0. ,   0. ,   0. ,   0.001,   0. ,    0. ]
+      - [ 0. ,   0. ,   0. ,   0. ,   0.001,    0. ]
+      - [ 0. ,   0. ,   0. ,   0. ,     0. ,   0.01]
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    - *beam_m
+    stiff_matrix :  # one 6x6 per grid station
+    - &beam_k
+      - [4.0e+07,         0.,        0.,        0.,        0.,        0.]
+      - [      0.,   8.0e+07,        0.,        0.,        0.,        0.]
+      - [      0.,        0.,   1.0e+08,        0.,        0.,        0.]
+      - [      0.,        0.,        0.,    60000.,        0.,        0.]
+      - [      0.,        0.,        0.,        0.,   150000.,        0.]
+      - [      0.,        0.,        0.,        0.,        0.,    17000.]
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+    - *beam_k
+- type: bc6constraint
+  node : beam0node0
+  constraint_name : FixBeam0Node0 # optional, adds to an output area.
+  time_history :  # time, disp, quaternion. Linear interp, extrapolate constant.
+  # time history is optional, defaults to no displacements.
+  - [0.0, 0.0,  0.0, 0.0, 1.0, 0.0, 0.0, 0.0]

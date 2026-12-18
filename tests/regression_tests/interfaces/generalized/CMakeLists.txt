@@ -4,6 +4,7 @@ target_sources(
     PRIVATE
     test_6dof_interface.cpp
     test_beam_structure_interface.cpp
+    test_dynamic_beam_interface.cpp
     test_turbine_interface.cpp
 )
 
