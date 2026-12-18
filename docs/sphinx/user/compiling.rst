@@ -241,6 +241,13 @@ Once built, the unit test executable can also be run directly from the build dir
 
     ./tests/unit_tests/kynema_fmb_unit_tests
 
+The regression test executable must be run from its own directory so that it can locate the required input files
+
+.. code-block:: bash
+
+    cd tests/regression_tests
+    ./kynema_fmb_regression_tests
+
 External Controllers
 ~~~~~~~~~~~~~~~~~~~~
 
