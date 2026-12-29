@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <array>
+#include <filesystem>
 #include <numbers>
 #include <ranges>
 
@@ -192,21 +194,13 @@ void BuildTower(
     }
 }
 
-TEST(AerodynamicsInterfaceTest, IEA15_Turbine) {
-    constexpr auto duration{1.};
-    constexpr auto time_step{0.01};
+interfaces::TurbineInterface BuildIEA15TurbineInterface(
+    double time_step, double rotor_speed_init, bool unsteady_aero
+) {
     constexpr auto n_blades{3U};
     constexpr auto n_blade_nodes{11U};
     constexpr auto n_tower_nodes{11U};
-    const auto n_steps{static_cast<unsigned>(std::ceil(duration / time_step))};
     constexpr auto write_output{false};
-
-    constexpr auto rotor_speed_init{1.0 * 0.104719755};  // RPM to rad/s
-    constexpr auto fluid_density{1.225};
-    constexpr auto vel_h{10.6};
-    constexpr auto h_ref{150.};
-    constexpr auto pl_exp{0.12};
-    constexpr auto flow_angle{0.};
 
     auto builder = interfaces::TurbineInterfaceBuilder{};
     builder.Solution()
@@ -328,6 +322,7 @@ TEST(AerodynamicsInterfaceTest, IEA15_Turbine) {
         builder.Aerodynamics().EnableAero().SetNumberOfAirfoils(1UL).SetAirfoilToBladeMap(
             std::array{0UL, 0UL, 0UL}
         );
+    aero_builder.EnableUnsteadyAero(unsteady_aero);
 
     {
         const auto& airfoil_io = wio["airfoils"];
@@ -358,7 +353,21 @@ TEST(AerodynamicsInterfaceTest, IEA15_Turbine) {
         aero_builder.SetAirfoilSections(0UL, aero_sections);
     }
 
-    auto turbine_interface = builder.Build();
+    return builder.Build();
+}
+
+TEST(AerodynamicsInterfaceTest, IEA15_Turbine) {
+    constexpr auto duration{1.};
+    constexpr auto time_step{0.01};
+    const auto n_steps{static_cast<unsigned>(std::ceil(duration / time_step))};
+    constexpr auto rotor_speed_init{1.0 * 0.104719755};  // RPM to rad/s
+    constexpr auto fluid_density{1.225};
+    constexpr auto vel_h{10.6};
+    constexpr auto h_ref{150.};
+    constexpr auto pl_exp{0.12};
+    constexpr auto flow_angle{0.};
+
+    auto turbine_interface = BuildIEA15TurbineInterface(time_step, rotor_speed_init, false);
 
     auto inflow = interfaces::components::Inflow::SteadyWind(vel_h, h_ref, pl_exp, flow_angle);
 
@@ -378,6 +387,80 @@ TEST(AerodynamicsInterfaceTest, IEA15_Turbine) {
             EXPECT_NEAR(turbine_interface.CalculateRotorSpeed(), 0.10899376878769423, 1.e-9);
         }
     }
+}
+
+TEST(AerodynamicsInterfaceTest, IEA15_Turbine_UnsteadyAero) {
+    constexpr auto duration{1.};
+    constexpr auto time_step{0.01};
+    const auto n_steps{static_cast<unsigned>(std::ceil(duration / time_step))};
+    constexpr auto rotor_speed_init{1.0 * 0.104719755};  // RPM to rad/s
+    constexpr auto fluid_density{1.225};
+    constexpr auto vel_h{10.6};
+    constexpr auto h_ref{150.};
+    constexpr auto pl_exp{0.12};
+    constexpr auto flow_angle{0.};
+
+    auto turbine_interface = BuildIEA15TurbineInterface(time_step, rotor_speed_init, true);
+    ASSERT_TRUE(turbine_interface.Aerodynamics().HasUnsteadyAerodynamics());
+
+    const auto inflow = interfaces::components::Inflow::SteadyWind(vel_h, h_ref, pl_exp, flow_angle);
+    const auto update_loads = [&](double t) {
+        turbine_interface.UpdateAerodynamicLoads(
+            fluid_density, [t, &inflow](const std::array<double, 3>& pos) {
+                return inflow.Velocity(t, pos);
+            }
+        );
+    };
+
+    const auto checkpoint_path = std::string{"IEA15_Turbine_UnsteadyAero.chk"};
+    for (auto i : std::views::iota(1U, n_steps + 1)) {
+        const auto t = i * time_step;
+
+        if (i == 50) {
+            // Predictor-corrector: a restored step must reproduce identical results
+            turbine_interface.SaveState();
+            update_loads(t);
+            ASSERT_TRUE(turbine_interface.Step());
+            const auto azimuth = turbine_interface.CalculateAzimuthAngle();
+            const auto& body = turbine_interface.Aerodynamics().bodies[0];
+            const auto x_first = body.unsteady->state_prev.x;
+            turbine_interface.RestoreState();
+            EXPECT_NE(body.unsteady->state_prev.x, x_first);
+
+            update_loads(t);
+            ASSERT_TRUE(turbine_interface.Step());
+            EXPECT_DOUBLE_EQ(turbine_interface.CalculateAzimuthAngle(), azimuth);
+            EXPECT_EQ(body.unsteady->state_prev.x, x_first);
+
+            turbine_interface.WriteCheckpointFile(checkpoint_path);
+            continue;
+        }
+
+        update_loads(t);
+        ASSERT_TRUE(turbine_interface.Step());
+    }
+
+    // States are active on the blades and the model was exercised
+    const auto& blade = turbine_interface.Aerodynamics().bodies[0];
+    ASSERT_TRUE(blade.unsteady.has_value());
+    EXPECT_TRUE(blade.unsteady->state_prev.is_initialized);
+    EXPECT_TRUE(std::ranges::any_of(blade.unsteady->sections, [](const auto& section) {
+        return section.is_active;
+    }));
+
+    // Slow, smooth start-up: unsteady results stay close to the steady regression values
+    EXPECT_NEAR(turbine_interface.CalculateAzimuthAngle(), 0.1059856310811518, 1.e-3);
+    EXPECT_NEAR(turbine_interface.CalculateRotorSpeed(), 0.10899376878769423, 1.e-3);
+
+    // Checkpoint round trip restores the unsteady aerodynamics history
+    auto restarted = BuildIEA15TurbineInterface(time_step, rotor_speed_init, true);
+    restarted.ReadCheckpointFile(checkpoint_path);
+    const auto& written = turbine_interface.Aerodynamics().bodies;
+    const auto& read = restarted.Aerodynamics().bodies;
+    ASSERT_EQ(read.size(), written.size());
+    EXPECT_TRUE(read[0].unsteady->state_prev.is_initialized);
+    EXPECT_DOUBLE_EQ(read[0].unsteady->state_prev.time, 49 * time_step);
+    std::filesystem::remove(checkpoint_path);
 }
 
 TEST(AerodynamicsInterfaceTest, NREL5_Turbine) {

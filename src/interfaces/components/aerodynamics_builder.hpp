@@ -18,6 +18,18 @@ public:
         return *this;
     }
 
+    /// @brief Enable the unsteady aerodynamics (dynamic stall) model with its current constants
+    AerodynamicsBuilder& EnableUnsteadyAero(bool enable = true) {
+        input.unsteady.is_enabled = enable;
+        return *this;
+    }
+
+    /// @brief Set the unsteady aerodynamics configuration (including the enabled flag)
+    AerodynamicsBuilder& SetUnsteadyAeroInput(const UnsteadyAerodynamicsInput& unsteady_input) {
+        input.unsteady = unsteady_input;
+        return *this;
+    }
+
     AerodynamicsBuilder& SetNumberOfAirfoils(size_t number_of_blades) {
         input.aero_inputs.resize(number_of_blades);
         return *this;

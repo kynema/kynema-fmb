@@ -5,4 +5,5 @@ target_sources(
     test_aerodynamics.cpp
     test_beam.cpp
     test_inflow.cpp
+    test_unsteady_aerodynamics.cpp
 )

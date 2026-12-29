@@ -8,6 +8,7 @@ target_sources(kynema_fmb_library
   solution_builder.cpp
   turbine.cpp
   turbine_builder.cpp
+  unsteady_aerodynamics.cpp
 )
 
 install(FILES
@@ -29,5 +30,6 @@ install(FILES
         turbine.hpp
         turbine_builder.hpp
         turbine_input.hpp
+        unsteady_aerodynamics.hpp
         DESTINATION include/KynemaFMB/interfaces/components/
 )
