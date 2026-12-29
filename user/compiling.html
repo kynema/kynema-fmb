@@ -192,8 +192,8 @@ The main complication here is that developers will have to manage their environm
 <ul class="simple">
 <li><p>C++ compiler that supports the C++20 standard</p></li>
 <li><p><a class="reference external" href="https://cmake.org/">CMake</a>: the default build system for C++ projects, version 3.21 or later</p></li>
-<li><p><a class="reference external" href="https://github.com/kokkos/kokkos">Kokkos</a>: core programming model for performance portability</p></li>
-<li><p><a class="reference external" href="https://github.com/kokkos/kokkoskernels">KokkosKernels</a>: performance portable linear algebra library</p></li>
+<li><p><a class="reference external" href="https://github.com/kokkos/kokkos">Kokkos</a> (version 5 or later): core programming model for performance portability</p></li>
+<li><p><a class="reference external" href="https://github.com/kokkos/kokkoskernels">KokkosKernels</a> (version 5 or later): performance portable linear algebra library</p></li>
 <li><p><a class="reference external" href="https://github.com/Unidata/netcdf-c">netCDF</a>: I/O data Format</p></li>
 <li><p><a class="reference external" href="https://github.com/DrTimothyAldenDavis/SuiteSparse">Suite-Sparse</a>: For the KLU sparse direct solver.  Other solvers, such as SuperLU are also possible to use.</p></li>
 <li><p><a class="reference external" href="http://eigen.tuxfamily.org/">Eigen</a>: For the Eigen linear algebra package</p></li>
@@ -226,24 +226,25 @@ spack<span class="w"> </span>install<span class="w"> </span>suite-sparse
 </div>
 <div class="section" id="install-kokkos-and-kokkos-kernels">
 <h3>Install Kokkos and Kokkos Kernels<a class="headerlink" href="#install-kokkos-and-kokkos-kernels" title="Permalink to this heading"></a></h3>
+<p>Kynema-FMB requires Kokkos version 5 or later.</p>
 <p>For a simple serial build</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@4.7.02
-spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@4.7.02
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@5
+spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@5
 </pre></div>
 </div>
 <p>To compile with OpenMP support for parallelism on CPU based machines</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@4.7.02+openmp
-spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@4.7.02+openmp
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@5+openmp
+spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@5+openmp
 </pre></div>
 </div>
 <p>To compile with CUDA support</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@4.7.02+cuda+wrapper
-spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@4.7.02+cuda+cublas
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@5+cuda+wrapper
+spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@5+cuda+cublas
 </pre></div>
 </div>
 <p>To compile with ROCm support</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@4.7.02+rocm
-spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@4.7.02+rocblas
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>kokkos@5+rocm
+spack<span class="w"> </span>install<span class="w"> </span>kokkos-kernels@5+rocblas
 </pre></div>
 </div>
 </div>
@@ -276,25 +277,25 @@ mkdir<span class="w"> </span>build
 <p>When building Kynema-FMB, you must specify which sparse direct solver package you want to use.
 We support many options here, but the default recommendation is to use suite-sparse’s KLU solver for CPU builds.</p>
 <p>For a CPU-based build which includes building unit tests, you can configure with KLU using the command</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DKynema-FMB_ENABLE_KLU<span class="o">=</span>ON
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DKYNEMA_FMB_ENABLE_KLU<span class="o">=</span>ON
 </pre></div>
 </div>
 <p>If Kokkos was built with CUDA support, you will need to use the nvcc_wrapper for compilation.
 You will also get your choice of native CUDA solvers (CUDSS or cuSolverSP).
 For best performance, CUDSS is currently recommended.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>nvcc_wrapper<span class="w"> </span>-DKynema-FMB_ENABLE_CUDSS<span class="o">=</span>ON
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>nvcc_wrapper<span class="w"> </span>-DKYNEMA_FMB_ENABLE_CUDSS<span class="o">=</span>ON
 </pre></div>
 </div>
 <p>You can also use any CPU-based direct solver with a CUDA build.
 You may want to do this to reduce memory usage on device, or it may be faster for your problem.
 In this case, the system matrix and residual are calculated on GPU, copied to host for the solve step, and then the solution is copied back to GPU.
 For this mode of operation, simply configure Kynema-FMB as</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>nvcc_wrapper<span class="w"> </span>-DKynema-FMB_ENABLE_KLU<span class="o">=</span>ON
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>nvcc_wrapper<span class="w"> </span>-DKYNEMA_FMB_ENABLE_KLU<span class="o">=</span>ON
 </pre></div>
 </div>
 <p>If Kokkos was built with ROCm support, you will need to use the hipcc program for compilation.
 Currently, we do not support any native solvers for ROCm, so a CPU based solver (such as KLU) must be used.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>hipcc<span class="w"> </span>-DKynema-FMB_ENABLE_KLU<span class="o">=</span>ON
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>hipcc<span class="w"> </span>-DKYNEMA_FMB_ENABLE_KLU<span class="o">=</span>ON
 </pre></div>
 </div>
 </div>
@@ -310,22 +311,34 @@ ctest<span class="w"> </span>--output-on-failure
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>./tests/unit_tests/kynema_fmb_unit_tests
 </pre></div>
 </div>
+<p>The regression test executable must be run from its own directory so that it can locate the required input files</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>tests/regression_tests
+./kynema_fmb_regression_tests
+</pre></div>
+</div>
 </div>
 <div class="section" id="external-controllers">
 <h3>External Controllers<a class="headerlink" href="#external-controllers" title="Permalink to this heading"></a></h3>
 <p>Wind turbine simulations often use shared library controllers to prescribe movements to blades.
-While Kynema-FMB supports calling to any shared library provided by the user, it can also detect the ROSCO controller if it is in the system path.
-To turn on this feature, configure CMake with the command</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DKynema-FMB_ENABLE_ROSCO_CONTROLLER<span class="o">=</span>ON
+While Kynema-FMB supports calling to any shared library provided by the user, it can also detect the ROSCO controller if it is in the system path.</p>
+<p>The ROSCO controller must be installed before configuring Kynema-FMB with this option.
+Using spack, it can be installed with</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>spack<span class="w"> </span>install<span class="w"> </span>rosco
+spack<span class="w"> </span>load<span class="w"> </span>rosco
 </pre></div>
 </div>
-<p>This option will define the convenience global variable <cite>Kynema-FMB_ROSCO_LIBRARY</cite>, which is a string containing the location of the ROSCO library and can be used to initiaize Kynema-FMB’s controller wrapper.</p>
+<p>To turn on this feature, configure CMake with the command</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DKYNEMA_FMB_ENABLE_ROSCO_CONTROLLER<span class="o">=</span>ON
+</pre></div>
+</div>
+<p>This option will define the convenience global variable <code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ROSCO_LIBRARY</span></code>, which is a string containing the location of the ROSCO library and can be used to initialize Kynema-FMB’s controller wrapper.</p>
 <p>Similarly, Kynema-FMB can call to OpenFAST’s AeroDyn module as a shared library to provide an aerodynamic inflow model.
+The OpenFAST AeroDyn library must be installed before configuring Kynema-FMB with this option.
 To find this library, if it is in the system path, configure Kynema-FMB with the command</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DKynema-FMB_ENABLE_OPENFAST_ADI<span class="o">=</span>ON
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>../<span class="w"> </span>-DKYNEMA_FMB_ENABLE_OPENFAST_ADI<span class="o">=</span>ON
 </pre></div>
 </div>
-<p>This option will define the convenience global variable <cite>Kynema-FMB_ADI_LIBRARY</cite>, which is a string containing the location of the AeroDyn library, which can be used to initialize Kynema-FMB’s AeroDyn inflow wrapper.</p>
+<p>This option will define the convenience global variable <code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ADI_LIBRARY</span></code>, which is a string containing the location of the AeroDyn library, which can be used to initialize Kynema-FMB’s AeroDyn inflow wrapper.</p>
 </div>
 </div>
 <div class="section" id="build-options">
@@ -355,8 +368,8 @@ CMake from the command line or through a GUI such as ccmake.</p>
 of MULTI_le threads to run in parallel on CPU.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ENABLE_CUDSS</span></code> builds Kynema-FMB with cuDSS, the next generation sparse direct solver of CUDA; still in pre-release at the time of writing, it is the preferred CUDA based solver if the platform supports it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ENABLE_CUSOLVERSP</span></code> builds Kynema-FMB with the cuSolverSP sparse direct solver.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ENABLE_ROSCO_CONTROLLER</span></code> detects the ROSCO controller shared library and defines the <cite>Kynema-FMB_ROSCO_LIBRARY</cite> variable</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ENABLE_OPENFAST_ADI</span></code> detects the OpenFAST AeroDyn shared library and defines the <cite>Kynema-FMB_ADI_LIBRARY</cite> variable</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ENABLE_ROSCO_CONTROLLER</span></code> detects the ROSCO controller shared library and defines the <code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ROSCO_LIBRARY</span></code> variable</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ENABLE_OPENFAST_ADI</span></code> detects the OpenFAST AeroDyn shared library and defines the <code class="docutils literal notranslate"><span class="pre">KYNEMA_FMB_ADI_LIBRARY</span></code> variable</p></li>
 </ul>
 </div>
 </div>
