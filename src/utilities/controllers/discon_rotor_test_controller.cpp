@@ -27,6 +27,7 @@ void PITCH_CONTROLLER(
     io.pitch_blade1_command = 2. * std::numbers::pi * io.time / 3.;  // Full rotation every 3 seconds
     io.pitch_blade2_command = 2. * std::numbers::pi * io.time / 6.;  // Full rotation every 6 seconds
     io.pitch_blade3_command = 2. * std::numbers::pi * io.time / 9.;  // Full rotation every 9 seconds
+    io.pitch_collective_command = io.pitch_blade1_command;
 
     // Set failure flag to zero
     *aviFAIL = 0;
