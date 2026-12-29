@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "interfaces/components/beam.hpp"
+#include "interfaces/components/beam_builder.hpp"
 #include "interfaces/components/beam_input.hpp"
 #include "model/model.hpp"
 
@@ -1666,6 +1667,38 @@ TEST(BeamComponentTest, Section_GLL_ThreeSections_OneRefinement_BiLinearTwist_Co
             EXPECT_NEAR(sections[2].C_star[i][j], mass_stiff_array_2_exact[i][j], 1.e-15);
             EXPECT_NEAR(sections[3].C_star[i][j], mass_stiff_array_3_exact[i][j], 1.e-15);
             EXPECT_NEAR(sections[4].C_star[i][j], mass_stiff_array_4_exact[i][j], 1.e-15);
+        }
+    }
+}
+
+TEST(BeamComponentTest, DampingFollowsZReferenceAxisConvention) {
+    // Distinct diagonal stiffness and damping given in the Z reference axis sectional frame
+    const auto mu_z = std::array{0.1, 0.2, 0.3, 0.4, 0.5, 0.6};
+    const auto k_diag_z = std::array{1., 2., 3., 4., 5., 6.};
+    auto k_z = std::array<std::array<double, 6>, 6>{};
+    auto d_z = std::array<std::array<double, 6>, 6>{};
+    for (auto i = 0U; i < 6U; ++i) {
+        k_z[i][i] = k_diag_z[i];
+        d_z[i][i] = mu_z[i] * k_diag_z[i];
+    }
+    const auto m = std::array<std::array<double, 6>, 6>{};
+
+    // Section 0 holds the stiffness and section 1 the reference damping matrix, both rotated by
+    // the builder's Z -> X convention
+    auto builder = interfaces::components::BeamBuilder{};
+    builder.AddSection(0., m, k_z, interfaces::components::ReferenceAxisOrientation::Z)
+        .AddSection(1., m, d_z, interfaces::components::ReferenceAxisOrientation::Z)
+        .SetDampingProperties(mu_z, interfaces::components::ReferenceAxisOrientation::Z);
+
+    const auto& input = builder.Input();
+    const auto& k_x = input.sections[0].stiffness_matrix;
+    const auto& d_x_expected = input.sections[1].stiffness_matrix;
+
+    // The solver forms damping as diag(mu) * K in the internal X frame
+    for (auto i = 0U; i < 6U; ++i) {
+        for (auto j = 0U; j < 6U; ++j) {
+            EXPECT_NEAR(input.mu[i] * k_x[i][j], d_x_expected[i][j], 1.e-14)
+                << "i = " << i << ", j = " << j;
         }
     }
 }

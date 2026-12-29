@@ -81,10 +81,14 @@ public:
     /**
      * @brief Sets the stiffness-proportional damping coefficients
      *
-     * @param mu Stiffness-proportional damping coefficients
+     * @param mu Stiffness-proportional damping coefficients following
+     * reference axis orientation
+     * @param ref_axis Reference axis orientation ('X' or 'Z') that mu is specified in
      * @return A reference to this BeamBuilder
      */
-    BeamBuilder& SetDampingProperties(const std::array<double, 6>& mu);
+    BeamBuilder& SetDampingProperties(
+        const std::array<double, 6>& mu, ReferenceAxisOrientation ref_axis
+    );
 
     /**
      * @brief Adds a reference axis point with specified orientation

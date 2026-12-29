@@ -400,7 +400,7 @@ TEST(BladeInterfaceTest, DampedBeam) {
     builder.Blade()
         .SetElementOrder(7)
         .PrescribedRootMotion(true)
-        .SetDampingProperties(mu)
+        .SetDampingProperties(mu, interfaces::components::ReferenceAxisOrientation::X)
         .SetSectionRefinement(19)
         .SetQuadratureStyle(interfaces::components::BeamInput::QuadratureStyle::WholeBeam);
 
